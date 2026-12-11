@@ -9,7 +9,12 @@ const { importTelemetry, annotateConsumers } = require('../reviews/telemetry');
 
 const { investigate } = require('../reviews/investigation');
 
+const audit = require('../accounts/audit');
+const { requireRole } = require('../workspaceAccess');
+
 const router = express.Router();
+const editor = requireRole('editor');
+const ifSaving = (req, res, next) => req.body.name === undefined ? next() : editor(req, res, next);
 const route = handler => (req, res, next) => {
   try {
     res.json({ success: true, data: handler(req) });
@@ -20,18 +25,20 @@ const route = handler => (req, res, next) => {
 
 router.get('/versions', route(() => versions.list()));
 router.get('/versions/:id', route(req => versions.read(req.params.id)));
-router.post('/snapshots', route(req => {
+router.post('/snapshots', editor, route(req => {
   const source = versions.read(req.body.sourceId || 'live');
   if (req.body.revision && req.body.revision !== source.revision) {
     throw Object.assign(new Error('The source changed. Reload it before saving.'), { status: 409 });
   }
-  return versions.save(req.body.name, 'snapshot', source.graph);
+  return audit.change(req.actor, 'snapshot.saved', req.body.name, () => versions.save(req.body.name, 'snapshot', source.graph));
 }));
-router.post('/drafts', route(req => versions.fork(req.body.sourceId || 'live', req.body.name)));
-router.patch('/drafts/:id', route(req => versions.update(req.params.id, req.body.revision, req.body.edit)));
-router.post('/imports', route(req => {
+router.post('/drafts', editor, route(req =>
+  audit.change(req.actor, 'draft.created', req.body.name, () => versions.fork(req.body.sourceId || 'live', req.body.name))));
+router.patch('/drafts/:id', editor, route(req =>
+  audit.change(req.actor, 'draft.edited', req.params.id, () => versions.update(req.params.id, req.body.revision, req.body.edit))));
+router.post('/imports', ifSaving, route(req => {
   const graph = importManifests(req.body.files);
-  if (req.body.name !== undefined) return versions.save(req.body.name, 'snapshot', graph);
+  if (req.body.name !== undefined) return audit.change(req.actor, 'snapshot.imported', req.body.name, () => versions.save(req.body.name, 'snapshot', graph));
   return graph;
 }));
 router.post('/contracts', route(req => {
@@ -44,22 +51,25 @@ router.post('/contracts', route(req => {
   }
   return { ...report, findings: report.findings.map(item => ({ ...item, testCheck: testCheck(item) })), markdown: contractMarkdown(report) };
 }));
-router.post('/telemetry', route(req => {
+router.post('/telemetry', ifSaving, route(req => {
   const source = versions.read(req.body.sourceId || 'live');
   if (req.body.name !== undefined && req.body.revision !== source.revision) {
     throw Object.assign(new Error('The baseline changed. Preview the trace import again.'), { status: 409 });
   }
   const { graph, summary, sample } = importTelemetry(req.body.files, source.graph);
-  if (req.body.name !== undefined) return versions.save(req.body.name, 'snapshot', graph);
+  if (req.body.name !== undefined) return audit.change(req.actor, 'snapshot.telemetry.saved', req.body.name, () => versions.save(req.body.name, 'snapshot', graph));
   return { graph, summary, sample, revision: source.revision };
 }));
 router.post('/investigate', route(req => {
   const version = versions.read(req.body.sourceId || 'live');
   return { version: version.name, ...investigate(version.graph, req.body.targets) };
 }));
-router.post('/apply/:id', route(req => versions.apply(req.params.id, req.body.liveRevision, req.body.versionRevision)));
-router.post('/notes', route(req =>
-  versions.addNote(req.body.base, req.body.proposed, req.body.decision, req.body.note)));
+router.post('/apply/:id', editor, route(req =>
+  audit.change(req.actor, 'topology.applied', req.params.id,
+    () => versions.apply(req.params.id, req.body.liveRevision, req.body.versionRevision))));
+router.post('/notes', editor, route(req =>
+  audit.change(req.actor, 'review.decision.recorded', req.body.proposed,
+    () => versions.addNote(req.body.base, req.body.proposed, req.body.decision, req.body.note, req.actor.username))));
 router.get('/compare', route(req => {
   requireInput(typeof req.query.base === 'string' && typeof req.query.proposed === 'string', 'Choose two topology versions.');
   const base = versions.read(req.query.base);

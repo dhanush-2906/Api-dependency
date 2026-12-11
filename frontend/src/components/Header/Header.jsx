@@ -1,7 +1,7 @@
 import React from 'react';
-import { Activity, Command, Database, GitCompareArrows, ListChecks, RotateCcw, Sparkles } from 'lucide-react';
+import { Activity, Command, Database, GitCompareArrows, ListChecks, RotateCcw, Sparkles, UserCircle } from 'lucide-react';
 
-export default function Header({ onOpenReview, onOpenValidation, onOpenPalette, onResetEcosystem, onOpenCopilot, isCopilotOpen, validationReport, onRunScenario, components }) {
+export default function Header({ onOpenSavedViews, onOpenAccount, account, onOpenReview, onOpenValidation, onOpenPalette, onResetEcosystem, onOpenCopilot, isCopilotOpen, validationReport, onRunScenario, components }) {
   const scenarios = [
     ['auth-service', 'FAILURE', 'Auth outage'],
     ['inventory-service', 'CHANGE', 'Inventory change'],
@@ -20,12 +20,14 @@ export default function Header({ onOpenReview, onOpenValidation, onOpenPalette, 
         }} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false; }}>
           <summary><Database size={15} /> Workspace ▾</summary>
           <div onClick={event => { event.currentTarget.closest('details').open = false; }}>
+            {onOpenSavedViews && <button onClick={onOpenSavedViews}><ListChecks size={15} />Saved views</button>}
             <button onClick={onOpenValidation}><ListChecks size={15} />Dataset checks ({validationReport?.issues.length ?? 0} issues)</button>
             {scenarios.map(([id, type, label]) => <button key={id} onClick={() => onRunScenario(id, type)}><Activity size={15}/>{label}</button>)}
-            <button onClick={onResetEcosystem}><RotateCcw size={15} />Restore seed dataset</button>
+            {onResetEcosystem && <button onClick={onResetEcosystem}><RotateCcw size={15} />Restore seed dataset</button>}
           </div>
         </details>
         <button className="copilot-action" aria-expanded={isCopilotOpen} onClick={onOpenCopilot}><Sparkles size={15} /> Copilot</button>
+        {onOpenAccount && <button onClick={onOpenAccount}><UserCircle size={16} />{account.username}</button>}
       </nav>
     </header>
   );

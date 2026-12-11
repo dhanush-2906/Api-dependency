@@ -32,7 +32,34 @@ The API exposes `/api/components`, `/api/graph`, `/api/metrics`, `/api/validatio
 
 The Render blueprint builds the frontend, serves the API and UI on one origin and uses a paid Starter instance with a 1 GB persistent disk at `/var/data`. Provisioning this blueprint incurs hosting charges. Use one application instance per SQLite database. For another host, provide a durable database path, HTTPS termination, Node 24, the built frontend and the backend runtime dependencies.
 
-With `NODE_ENV=production`, set a strong `WORKSPACE_PASSWORD`. The browser prompts for username `operator` and the configured password. Render generates this secret in the service environment. The single shared operator account can view and edit the workspace. The health probe at `/api/health` is public. Use HTTPS for this authentication scheme. Rotate the secret through the hosting platform. Back up the database using SQLite’s online backup facility or a consistent stopped-instance backup, and verify restoration before storing important data.
+With `NODE_ENV=production`, use HTTPS and set a strong `WORKSPACE_PASSWORD` as the setup key. Render generates this secret. Open the workspace and use it to create the first administrator with an individual password. Existing deployments retain their graph data. Once the administrator exists, the workspace uses individual sessions and the shared operator credentials expire. The setup key can then be removed from the deployment. Set `WORKSPACE_ORIGIN` to the exact public HTTPS origin if the ingress rewrites the Host header. The health probe at `/api/health` is public.
+
+### Accounts and roles
+
+| Role | Workspace access |
+| --- | --- |
+| Viewer | Explore the graph and snapshots, run impact simulations and Copilot questions, compare contracts, preview imports, and read reports |
+| Editor | Viewer access plus component edits, snapshots, drafts, reviews, imports, applying topology changes, and executing Copilot edits |
+| Administrator | Editor access plus member management, audit history, and seed dataset restoration |
+
+An administrator creates setup links under **Workspace account → Members**. Share each one-time link with its intended recipient. It expires after 24 hours and lets the recipient choose their own password. An administrator can disable an account, change its role, or issue a replacement setup link. Disabling an account and resetting its credentials revoke existing sessions. The application keeps at least one enabled administrator with an active password.
+
+Use **Workspace → Saved views** to save a personal component selection, filter, layout, or path. Saved views are available across sessions for the same account.
+
+The audit history records the account, action, affected subject, and time. Component forms reject changes when the workspace revision has moved since the component was loaded.
+
+For local development, a new workspace without a setup key runs in local mode. Set `WORKSPACE_PASSWORD` and restart the backend to exercise individual accounts on a test database.
+
+### Backup and recovery
+
+Run the online backup command with the same `SQLITE_DB_PATH` as the server. Use a new destination and store the result in a restricted location.
+
+```sh
+node backend/scripts/backup-workspace.js create /path/to/workspace-backup.db
+node backend/scripts/backup-workspace.js verify /path/to/workspace-backup.db
+```
+
+The backup includes graph data, versions, accounts, and audit history. Session credentials and pending setup codes are cleared from the copy. Verify restoration by starting a separate instance with a copy and checking graph revisions and sign-in before replacing a production database. To recover an enabled administrator through trusted server access, pipe a new password to `node backend/scripts/recover-admin.js USERNAME` using the server's database path. The script revokes existing sessions.
 
 ## Verification
 

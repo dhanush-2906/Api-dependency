@@ -40,17 +40,24 @@ function GraphInner({
   onToggleLayout,
   onReset,
   panel,
-  reviewChanges
+  reviewChanges,
+  settings,
+  onSettingsChange
 }) {
   const [nodes, setNodes, onNodesChange] = useNodesState([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState([]);
   const [showMinimap, setShowMinimap] = useState(false);
 
-  const [scope, setScope] = useState(() => !reviewChanges && window.innerWidth <= 600 ? 'focus' : 'all');
+  const [localSettings, setLocalSettings] = useState(() => ({
+    scope: !reviewChanges && window.innerWidth <= 600 ? 'focus' : 'all', depth: 1, source: '', target: ''
+  }));
   const [evidenceKey, setEvidenceKey] = useState(null);
-  const [depth, setDepth] = useState(1);
-  const [pathSource, setPathSource] = useState('');
-  const [pathTarget, setPathTarget] = useState('');
+  const { scope, depth, source: pathSource, target: pathTarget } = settings || localSettings;
+  const updateSettings = onSettingsChange || setLocalSettings;
+  const setScope = value => updateSettings(current => ({ ...current, scope: value }));
+  const setDepth = value => updateSettings(current => ({ ...current, depth: value }));
+  const setPathSource = value => updateSettings(current => ({ ...current, source: value }));
+  const setPathTarget = value => updateSettings(current => ({ ...current, target: value }));
   const path = useMemo(() => scope === 'path' ? findDependencyPath(graphData, pathSource, pathTarget) : [],
     [graphData, scope, pathSource, pathTarget]);
   const { fitView, setCenter, getNode } = useReactFlow();

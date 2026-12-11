@@ -121,10 +121,10 @@ export default function AiCopilotDrawer({
   };
 
   // Handle Confirmed Mutation execution
-  const handleConfirmMutation = async ({ operation, payload }) => {
+  const handleConfirmMutation = async ({ operation, payload, revision }) => {
     setExecutingMutation(true);
     try {
-      const result = await executeAiMutation({ operation, payload });
+      const result = await executeAiMutation({ operation, payload, revision });
       
       // Hot-reload the live application graph, metrics, and details!
       if (onRefreshEcosystem) {
@@ -143,6 +143,7 @@ export default function AiCopilotDrawer({
       };
 
       setMessages(prev => [...prev, successMessage]);
+      return true;
     } catch (err) {
       console.error('Failed to execute confirmed mutation:', err);
       const errorMsg = err.response?.data?.error || err.message || 'Mutation execution failed.';
@@ -154,6 +155,7 @@ export default function AiCopilotDrawer({
           type: 'ERROR'
         }
       ]);
+      return false;
     } finally {
       setExecutingMutation(false);
     }

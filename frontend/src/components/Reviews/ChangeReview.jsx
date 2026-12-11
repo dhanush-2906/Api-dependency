@@ -9,7 +9,7 @@ import DraftEditor from './DraftEditor';
 import ReviewResults from './ReviewResults';
 import { reviewRequest } from '../../services/api';
 
-export default function ChangeReview({ initial, onClose, onApply }) {
+export default function ChangeReview({ initial, onClose, onApply, canEdit }) {
   const [tool, setTool] = useState("topology");
   const [versions, setVersions] = useState([]);
   const [base, setBase] = useState(initial.base);
@@ -152,7 +152,7 @@ export default function ChangeReview({ initial, onClose, onApply }) {
           <button key={id} className="btn btn-secondary" aria-pressed={tool === id} onClick={() => setTool(id)}>{label}</button>)}
       </nav>
       {tool === 'contracts' && <ContractReview versions={versions} />}
-      {tool === 'telemetry' && <TelemetryImport versions={versions} initialSource={base} onSave={openTraceSnapshot} />}
+      {tool === 'telemetry' && <TelemetryImport canEdit={canEdit} versions={versions} initialSource={base} onSave={openTraceSnapshot} />}
       {tool === 'incidents' && <IncidentInvestigation versions={versions} />}
       {tool === 'topology' && <>
       <div className="review-grid review-setup">
@@ -161,9 +161,11 @@ export default function ChangeReview({ initial, onClose, onApply }) {
         <button className="btn btn-primary" disabled={busy || !base || !proposed} onClick={() => run(() => compare(base, proposed))}>Compare versions</button>
       </div>
       <div className="review-create">
+        {canEdit && <>
         <label>Version name<input value={name} onChange={event => setName(event.target.value)} placeholder="e.g. Checkout rollout" maxLength={120} /></label>
         <button className="btn btn-secondary" disabled={busy || !name.trim()} onClick={saveSnapshot}>Save proposed as snapshot</button>
         <button className="btn btn-secondary" disabled={busy || !name.trim()} onClick={startDraft}>Draft from baseline</button>
+        </>}
         <button className="btn btn-secondary" aria-expanded={importOpen} onClick={() => setImportOpen(!importOpen)}>Import YAML</button>
       </div>
       {importOpen && <div className="review-import">
@@ -175,7 +177,7 @@ export default function ChangeReview({ initial, onClose, onApply }) {
         {preview && <div className="review-import-preview"><p>{preview.nodes.length} components · {preview.edges.length} relationships</p>
           <p>{preview.nodes.filter(node => node.metadata.inferred).length} inferred components</p></div>}
         <button className="btn btn-secondary" disabled={busy || !files.length} onClick={() => run(() => importFiles(false))}>Preview import</button>
-        <button className="btn btn-secondary" disabled={busy || !preview || !name.trim()} onClick={() => run(() => importFiles(true))}>Save imported snapshot</button>
+        {canEdit && <button className="btn btn-secondary" disabled={busy || !preview || !name.trim()} onClick={() => run(() => importFiles(true))}>Save imported snapshot</button>}
       </div>}
       {error && <p className="review-error" role="alert">{error}</p>}
       {notice && <p className="review-notice" role="status">{notice}</p>}
@@ -184,28 +186,28 @@ export default function ChangeReview({ initial, onClose, onApply }) {
           <button className="btn btn-secondary" onClick={() => downloadMarkdown(result.markdown, 'dependency-change-review.md')}><Download size={15} /> Markdown report</button>
           {result.base.kind === 'snapshot' && result.proposed.kind === 'snapshot' &&
             <button className="btn btn-secondary" disabled={busy} onClick={share}><Link2 size={15} /> Copy review link</button>}
-          {result.proposed.kind !== 'live' && (result.base.revision === result.liveRevision
+          {canEdit && result.proposed.kind !== 'live' && (result.base.revision === result.liveRevision
             ? <button className="btn btn-secondary" disabled={busy} onClick={apply}>Apply to workspace</button>
             : <button className="btn btn-secondary" disabled={busy} onClick={() => run(async () => {
               setBase('live');
               await compare('live', proposed);
             })}>Review against live before applying</button>)}
         </div>
-        {result.proposed.kind === 'draft' && <DraftEditor key={result.proposed.id} version={result.proposed} onEdit={edit} busy={busy} />}
+        {canEdit && result.proposed.kind === 'draft' && <DraftEditor key={result.proposed.id} version={result.proposed} onEdit={edit} busy={busy} />}
         <ReviewResults result={result} />
         {result.base.kind === 'snapshot' && result.proposed.kind === 'snapshot' &&
           <section className="review-draft">
             <h3>Review decisions</h3>
-            <form className="review-grid" onSubmit={recordDecision}>
+            {canEdit && <form className="review-grid" onSubmit={recordDecision}>
               <label>Decision<select value={decision} onChange={event => setDecision(event.target.value)}>
                 <option value="comment">Comment</option><option value="approved">Approve</option>
                 <option value="changes requested">Request changes</option>
               </select></label>
               <label>Reason<textarea required maxLength={2000} value={note} onChange={event => setNote(event.target.value)} /></label>
               <button className="btn btn-secondary" disabled={busy || !note.trim()}>Record decision</button>
-            </form>
+            </form>}
             {result.notes.map(item => <article className="review-note" key={item.id}>
-              <strong>{item.decision}</strong> <small>{new Date(item.createdAt).toLocaleString()}</small><p>{item.note}</p>
+              <strong>{item.decision}</strong> <small>{item.actor && item.actor + " · "}{new Date(item.createdAt).toLocaleString()}</small><p>{item.note}</p>
             </article>)}
           </section>}
       </>}

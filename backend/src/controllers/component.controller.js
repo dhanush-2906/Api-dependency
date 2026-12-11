@@ -1,3 +1,4 @@
+const { liveRevision } = require('../reviews/liveRevision');
 const datasetService = require('../services/dataset.service');
 const { traverseUpstream, traverseDownstream } = require('../graph/traversal');
 
@@ -44,6 +45,7 @@ function getComponentById(req, res, next) {
       success: true,
       data: {
         component: { ...component.toJSON(), isUserCreated },
+        revision: liveRevision(),
         directDownstream,
         directUpstream,
         totalDownstreamCount: downstreamTraversal.totalCount,

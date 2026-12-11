@@ -1,7 +1,7 @@
 const app = require('./app');
 const config = require('./config');
 
-if (process.env.NODE_ENV === 'production' && !process.env.WORKSPACE_PASSWORD) {
+if (process.env.NODE_ENV === 'production' && !process.env.WORKSPACE_PASSWORD && !require('./accounts/store').hasAccounts()) {
   throw new Error('Set WORKSPACE_PASSWORD before starting the production workspace.');
 }
 

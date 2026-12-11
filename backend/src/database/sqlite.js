@@ -57,6 +57,42 @@ function initDatabase(dbPath = config.sqliteDbPath) {
       deleted_at TEXT NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS workspace_users (
+      id TEXT PRIMARY KEY,
+      username TEXT NOT NULL UNIQUE,
+      role TEXT NOT NULL CHECK (role IN ('viewer', 'editor', 'admin')),
+      password_hash TEXT,
+      setup_hash TEXT UNIQUE,
+      setup_expires INTEGER,
+      enabled INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0, 1)),
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS workspace_sessions (
+      token_hash TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES workspace_users(id) ON DELETE CASCADE,
+      expires_at INTEGER NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_workspace_sessions_user ON workspace_sessions(user_id);
+
+    CREATE TABLE IF NOT EXISTS workspace_views (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES workspace_users(id) ON DELETE CASCADE,
+      name TEXT NOT NULL,
+      settings TEXT NOT NULL,
+      UNIQUE(user_id, name)
+    );
+
+    CREATE TABLE IF NOT EXISTS workspace_audit (
+      id INTEGER PRIMARY KEY,
+      actor TEXT NOT NULL,
+      actor_id TEXT,
+      action TEXT NOT NULL,
+      subject TEXT,
+      created_at TEXT NOT NULL
+    );
+
     CREATE TABLE IF NOT EXISTS topology_versions (
       id TEXT PRIMARY KEY,
       name TEXT NOT NULL,
@@ -84,6 +120,10 @@ function initDatabase(dbPath = config.sqliteDbPath) {
 
     CREATE INDEX IF NOT EXISTS idx_user_components_name ON user_components(name);
   `);
+
+  if (!db.pragma('table_info(topology_review_notes)').some(column => column.name === 'actor')) {
+    db.exec('ALTER TABLE topology_review_notes ADD COLUMN actor TEXT');
+  }
 
   // Migrate legacy JSON mutations if present and SQLite database is currently empty
   migrateLegacyJsonIfPresent(db, dir);

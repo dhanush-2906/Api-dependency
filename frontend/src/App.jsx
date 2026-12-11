@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { ReactFlowProvider } from '@xyflow/react';
 
+import SavedViews from './components/Accounts/SavedViews';
+import AccountPanel from './components/Accounts/AccountPanel';
 import ChangeReview from './components/Reviews/ChangeReview';
 import Header from './components/Header/Header';
 import MetricCards from './components/Metrics/MetricCards';
@@ -30,7 +32,13 @@ import {
   resetEcosystem
 } from './services/api';
 
-export default function App() {
+export default function App({ account, onAccountChange, onSignOut }) {
+  const [savedViewsOpen, setSavedViewsOpen] = useState(false);
+  const [mapSettings, setMapSettings] = useState(() => ({
+    scope: window.innerWidth <= 600 ? 'focus' : 'all', depth: 1, source: '', target: ''
+  }));
+  const [accountOpen, setAccountOpen] = useState(false);
+  const canEdit = account.role !== 'viewer';
   const [review, setReview] = useState(() => {
     const params = new URLSearchParams(window.location.search);
     const base = params.get('base');
@@ -257,7 +265,7 @@ export default function App() {
     const id = ecosystemModal.initialData.component.id;
     setIsSubmitting(true);
     try {
-      const result = await updateComponent(id, formData);
+      const result = await updateComponent(id, formData, ecosystemModal.initialData.revision);
       handleCloseEcosystemModal();
       showToast('success', `"${result.component.name}" updated successfully.`);
       await refreshEcosystem(result.component.id);
@@ -282,7 +290,7 @@ export default function App() {
     const { component } = deleteModal.details;
     setIsDeleting(true);
     try {
-      await deleteComponent(component.id);
+      await deleteComponent(component.id, deleteModal.details.revision);
       handleCloseDeleteModal();
       showToast('success', `"${component.name}" removed from ecosystem.`);
       setSelectedDetails(null);
@@ -351,7 +359,10 @@ export default function App() {
         onOpenPalette={() => setIsPaletteOpen(true)}
         onRunScenario={handleRunScenario}
         validationReport={validationReport}
-        onResetEcosystem={handleResetEcosystem}
+        onResetEcosystem={account.role === "admin" ? handleResetEcosystem : undefined}
+        onOpenSavedViews={account.id ? () => setSavedViewsOpen(true) : undefined}
+        onOpenAccount={account.id ? () => setAccountOpen(true) : undefined}
+        account={account}
         onOpenCopilot={() => setIsCopilotOpen(prev => !prev)}
         isCopilotOpen={isCopilotOpen}
       />
@@ -372,12 +383,14 @@ export default function App() {
           onTypeSelect={setSelectedType}
           selectedComponentId={selectedComponentId}
           onSelectComponent={inspect}
-          onAddComponent={handleOpenAddModal}
+          onAddComponent={canEdit ? handleOpenAddModal : undefined}
         />
 
         <ReactFlowProvider>
           <DependencyGraph
             graphData={graphData}
+            settings={mapSettings}
+            onSettingsChange={setMapSettings}
             panel={mobilePanel}
             selectedComponentId={selectedComponentId}
             selectedDetails={selectedDetails}
@@ -403,15 +416,35 @@ export default function App() {
             onSimulateFailure={handleSimulateFailure}
             onAnalyzeChange={handleAnalyzeChange}
             onSelectComponent={inspect}
-            onEditComponent={handleOpenEditModal}
-            onDeleteComponent={handleOpenDeleteModal}
+            onEditComponent={canEdit ? handleOpenEditModal : undefined}
+            onDeleteComponent={canEdit ? handleOpenDeleteModal : undefined}
             loadingImpact={loadingImpact}
           />
 
         </aside>
       </main>
 
-      {review && <ChangeReview initial={review} onClose={() => setReview(null)} onApply={refreshEcosystem} />}
+      {savedViewsOpen && <SavedViews onClose={() => setSavedViewsOpen(false)}
+        settings={{ ...mapSettings, selectedId: selectedComponentId || '', search: searchQuery.slice(0, 120), type: selectedType, layout: layoutDirection }}
+        onLoad={view => {
+          const exists = id => components.some(component => component.id === id);
+          setSearchQuery(view.search);
+          setSelectedType(view.type);
+          setLayoutDirection(view.layout);
+          setMapSettings({ scope: view.scope, depth: view.depth, source: exists(view.source) ? view.source : '', target: exists(view.target) ? view.target : '' });
+          setMode('NORMAL');
+          setImpactData(null);
+          if (view.selectedId && exists(view.selectedId)) handleSelectComponent(view.selectedId);
+          else {
+            selectionRequest.current++;
+            setSelectedComponentId(null);
+            setSelectedDetails(null);
+          }
+          setMobilePanel('map');
+          setSavedViewsOpen(false);
+        }} />}
+      {accountOpen && <AccountPanel account={account} onClose={() => setAccountOpen(false)} onAccountChange={onAccountChange} onSignOut={onSignOut} />}
+      {review && <ChangeReview canEdit={canEdit} initial={review} onClose={() => setReview(null)} onApply={refreshEcosystem} />}
 
       <ValidationModal
         isOpen={isValidationOpen}

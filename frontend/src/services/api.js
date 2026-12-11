@@ -61,13 +61,13 @@ export const createComponent = async (data) => {
   return res.data.data;
 };
 
-export const updateComponent = async (id, data) => {
-  const res = await client.put(`/components/${id}`, data);
+export const updateComponent = async (id, data, revision) => {
+  const res = await client.put(`/components/${id}`, data, { headers: { "X-Topology-Revision": revision } });
   return res.data.data;
 };
 
-export const deleteComponent = async (id) => {
-  const res = await client.delete(`/components/${id}`);
+export const deleteComponent = async (id, revision) => {
+  const res = await client.delete(`/components/${id}`, { headers: { "X-Topology-Revision": revision } });
   return res.data;
 };
 
@@ -88,10 +88,11 @@ export const sendAiChat = async ({ message, history = [], selectedComponentId = 
   return res.data.data;
 };
 
-export const executeAiMutation = async ({ operation, payload }) => {
+export const executeAiMutation = async ({ operation, payload, revision }) => {
   const res = await client.post('/ai/execute', {
     operation,
-    payload
+    payload,
+    revision
   });
   return res.data.data;
 };
@@ -107,3 +108,15 @@ export async function reviewRequest(path, method = 'get', data, params) {
   const result = await client.request({ url: '/reviews' + path, method, data, params });
   return result.data.data;
 }
+
+export async function accountRequest(path, method = 'get', data, params) {
+  const response = await client.request({ url: '/account' + path, method, data, params });
+  return response.data.data;
+}
+
+client.interceptors.response.use(response => response, error => {
+  if ([401, 403].includes(error.response?.status) && !error.config?.url?.startsWith('/account/')) {
+    window.dispatchEvent(new Event('workspace-access-changed'));
+  }
+  return Promise.reject(error);
+});

@@ -4,6 +4,8 @@
  * and GET /api/components/:id (full details already in component.controller.js)
  */
 
+const audit = require('../accounts/audit');
+const { assertRevision } = require('../reviews/liveRevision');
 const datasetService = require('../services/dataset.service');
 const { toComponentId } = require('../models/Component');
 const { traverseUpstream, traverseDownstream } = require('../graph/traversal');
@@ -45,12 +47,12 @@ function createComponent(req, res, next) {
       return res.status(400).json({ success: false, errors });
     }
 
-    const comp = datasetService.createComponent({
+    const comp = audit.change(req.actor, 'component.created', req.body.name.trim(), () => datasetService.createComponent({
       name: req.body.name.trim(),
       type: (req.body.type || 'SERVICE').toUpperCase(),
       dependencies: req.body.dependencies || [],
       consumers: req.body.consumers || []
-    });
+    }));
 
     if (!comp) {
       return res.status(500).json({ success: false, error: 'Failed to create component.' });
@@ -99,7 +101,8 @@ function updateComponent(req, res, next) {
     // name is allowed only for user-created components
     if (req.body.name !== undefined) patch.name = req.body.name;
 
-    const comp = datasetService.updateComponent(id, patch);
+    assertRevision(req.get('x-topology-revision'));
+    const comp = audit.change(req.actor, 'component.edited', id, () => datasetService.updateComponent(id, patch));
     if (!comp) {
       return res.status(404).json({ success: false, error: `Component not found: ${id}` });
     }
@@ -134,7 +137,8 @@ function updateComponent(req, res, next) {
 function deleteComponent(req, res, next) {
   try {
     const { id } = req.params;
-    const result = datasetService.deleteComponent(id);
+    assertRevision(req.get('x-topology-revision'));
+    const result = audit.change(req.actor, 'component.deleted', id, () => datasetService.deleteComponent(id));
     return res.json({ success: true, data: result });
   } catch (err) {
     if (err.status === 404) {
@@ -146,7 +150,7 @@ function deleteComponent(req, res, next) {
 
 function resetEcosystem(req, res, next) {
   try {
-    const summary = datasetService.resetEcosystem();
+    const summary = audit.change(req.actor, 'topology.seed.restored', 'Live workspace', () => datasetService.resetEcosystem());
     return res.json({ success: true, data: summary });
   } catch (err) {
     next(err);

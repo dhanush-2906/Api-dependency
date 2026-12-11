@@ -29,10 +29,10 @@ export default function ComponentDetailsPanel({ selectedDetails, onSimulateFailu
         <section className="neighbor-section" key={label}><h3>{label}<span>{neighbors.length}</span></h3>
           {neighbors.length ? neighbors.map(node => <button key={node.id} onClick={() => onSelectComponent(node.id)}>{node.name}<ArrowRight size={13}/></button>) : <p>None in this graph</p>}
         </section>)}
-      <div className="profile-options">
+      {onEditComponent && onDeleteComponent && <div className="profile-options">
         <button onClick={() => onEditComponent(selectedDetails)}><Edit3 size={14}/> Edit</button>
         <button onClick={() => onDeleteComponent(selectedDetails)}><Trash2 size={14}/> Delete</button>
-      </div>
+      </div>}
     </section>
   );
 }

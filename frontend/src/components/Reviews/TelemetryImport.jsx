@@ -9,7 +9,7 @@ const metrics = [
   ['declaredWithoutMatch', 'Declared links without a match in this sample']
 ];
 
-export default function TelemetryImport({ versions, onSave, initialSource }) {
+export default function TelemetryImport({ versions, onSave, initialSource, canEdit }) {
   const [sourceId, setSourceId] = useState(initialSource || 'live');
   const [files, setFiles] = useState([]);
   const [name, setName] = useState('');
@@ -72,13 +72,13 @@ export default function TelemetryImport({ versions, onSave, initialSource }) {
           <td>{edge.observed.count}</td><td>{edge.observed.lastSeen ? new Date(edge.observed.lastSeen).toLocaleString() : 'Unavailable'}</td>
         </tr>)}
       </tbody></table></div>
-      <div className="review-create">
+      {canEdit && <div className="review-create">
         <label>Snapshot name<input value={name} maxLength={120} onChange={event => setName(event.target.value)} placeholder="e.g. Checkout traces" /></label>
         <button className="btn btn-secondary" disabled={busy || !name.trim()} onClick={() => run(async () => {
           const version = await reviewRequest('/telemetry', 'post', { sourceId, files: entries, name, revision: preview.revision });
           await onSave(sourceId, version);
         })}>Save trace snapshot</button>
-      </div>
+      </div>}
     </>}
   </section>;
 }

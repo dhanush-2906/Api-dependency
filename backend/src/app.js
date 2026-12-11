@@ -20,8 +20,17 @@ datasetService.initialize();
 const app = express();
 app.disable('x-powered-by');
 
-app.use(require('./workspaceAccess')(process.env.WORKSPACE_PASSWORD, process.env.NODE_ENV === 'production'));
-if (process.env.NODE_ENV !== 'production' && !process.env.WORKSPACE_PASSWORD) app.use(cors());
+const production = process.env.NODE_ENV === 'production';
+const password = process.env.WORKSPACE_PASSWORD;
+const workspaceAccess = require('./workspaceAccess');
+if (!production && !password) app.use(cors((req, callback) => {
+  callback(null, { origin: !require('./accounts/store').hasAccounts() });
+}));
+app.use('/api/account', require('./routes/accounts.routes')(password, production));
+const access = workspaceAccess(password, production);
+app.use((req, res, next) => /^\/api(?:\/|$)/i.test(req.path)
+  ? access(req, res, next)
+  : next());
 app.use(['/api/reviews/imports', '/api/reviews/contracts'], express.json({ limit: '2mb' }));
 app.use('/api/reviews/telemetry', express.json({ limit: '10mb' }));
 app.use(express.json());

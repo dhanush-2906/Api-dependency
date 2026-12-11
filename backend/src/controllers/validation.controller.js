@@ -1,3 +1,4 @@
+const audit = require('../accounts/audit');
 const datasetService = require('../services/dataset.service');
 
 function getValidation(req, res, next) {
@@ -14,7 +15,7 @@ function getValidation(req, res, next) {
 
 function reloadDataset(req, res, next) {
   try {
-    const summary = datasetService.initialize();
+    const summary = audit.change(req.actor, 'topology.seed.reloaded', 'Live workspace', () => datasetService.initialize());
     res.json({
       success: true,
       message: 'Dataset reloaded successfully',

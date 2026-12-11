@@ -35,8 +35,7 @@ export default function AiChangePreviewCard({
   const isAddCons = action === 'ADD_CONSUMER';
 
   const handleConfirm = async () => {
-    setExecuted(true);
-    await onConfirm({ operation, payload });
+    if (await onConfirm({ operation, payload })) setExecuted(true);
   };
 
   const handleCancel = () => {

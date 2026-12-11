@@ -70,22 +70,22 @@ function apply(id, expectedLive, expectedVersion) {
 
 function notes(base, proposed) {
   return getDatabase().prepare(`
-    SELECT id, decision, note, created_at AS createdAt
+    SELECT id, decision, note, actor, created_at AS createdAt
     FROM topology_review_notes
     WHERE base_id = ? AND proposed_id = ? ORDER BY id DESC LIMIT 100
   `).all(base, proposed);
 }
 
-function addNote(baseId, proposedId, decision, note) {
+function addNote(baseId, proposedId, decision, note, actor) {
   requireInput(read(baseId).kind === 'snapshot' && read(proposedId).kind === 'snapshot',
     'Save both sides as snapshots before recording a review decision.');
   requireInput(['comment', 'approved', 'changes requested'].includes(decision), 'Choose a review decision.');
   requireInput(typeof note === 'string' && note.trim().length > 0 && note.trim().length <= 2000,
     'Enter a note of up to 2,000 characters.');
   getDatabase().prepare(`
-    INSERT INTO topology_review_notes (base_id, proposed_id, decision, note, created_at)
-    VALUES (?, ?, ?, ?, ?)
-  `).run(baseId, proposedId, decision, note.trim(), new Date().toISOString());
+    INSERT INTO topology_review_notes (base_id, proposed_id, decision, note, created_at, actor)
+    VALUES (?, ?, ?, ?, ?, ?)
+  `).run(baseId, proposedId, decision, note.trim(), new Date().toISOString(), actor);
   return notes(baseId, proposedId);
 }
 

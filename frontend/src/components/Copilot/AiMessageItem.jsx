@@ -147,7 +147,7 @@ export default function AiMessageItem({
               proposedChange={message.proposedChange}
               operation={message.operation}
               payload={message.payload}
-              onConfirm={onConfirmMutation}
+              onConfirm={change => onConfirmMutation({ ...change, revision: message.revision })}
               isExecuting={isExecutingMutation}
             />
           </div>

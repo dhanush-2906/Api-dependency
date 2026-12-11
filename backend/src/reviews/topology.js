@@ -39,8 +39,8 @@ function relationshipPolicy(value) {
 }
 
 function validateGraph(graph) {
-  requireInput(graph.nodes.length <= 1000 && graph.edges.length <= 10000,
-    'A review supports up to 1,000 components and 10,000 relationships.');
+  requireInput(Buffer.byteLength(JSON.stringify(graph), 'utf8') <= 4 * 1024 * 1024,
+    'A review supports a topology of up to 4 MiB including relationship data.');
   const ids = new Set();
   const names = new Set();
   for (const node of graph.nodes) {

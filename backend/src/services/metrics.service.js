@@ -1,10 +1,12 @@
 const datasetService = require('./dataset.service');
 const { ComponentType } = require('../models/ComponentType');
+const { withinTraversalBudget } = require('../graph/analysisBudget');
 const { simulateTopologyFailure, prepareFailureModel } = require('../graph/failureModel');
 
 class MetricsService {
   getMetrics() {
     const graph = datasetService.getGraph();
+    if (this.cachedGraph === graph) return this.cachedMetrics;
     const components = graph.getAllComponents();
     const edges = graph.edges;
 
@@ -32,7 +34,8 @@ class MetricsService {
     let maxBlastRadius = -1;
 
     const componentScores = [];
-    const model = prepareFailureModel(graph);
+    const ranked = withinTraversalBudget(components.length, edges.length, components.length);
+    const model = ranked ? prepareFailureModel(graph) : null;
 
     for (const comp of components) {
       const directDownstream = graph.forwardAdjacency.get(comp.id)?.size || 0;
@@ -40,9 +43,9 @@ class MetricsService {
       const totalDegree = directDownstream + directUpstream;
 
       // Traversal for transitive downstream reachability
-      const simulation = simulateTopologyFailure(graph, [comp.id], model);
-      const unavailableCount = simulation.unavailable.size - 1;
-      const downstreamCount = unavailableCount + simulation.degraded.size;
+      const simulation = ranked ? simulateTopologyFailure(graph, [comp.id], model) : null;
+      const unavailableCount = simulation ? simulation.unavailable.size - 1 : null;
+      const downstreamCount = simulation ? unavailableCount + simulation.degraded.size : null;
 
       const scoreItem = {
         id: comp.id,
@@ -70,7 +73,7 @@ class MetricsService {
       }
 
       // Critical Service Candidate (service with highest downstream reachability)
-      if (comp.type === ComponentType.SERVICE && unavailableCount > maxDownstreamServices) {
+      if (comp.type === ComponentType.SERVICE && ranked && unavailableCount > maxDownstreamServices) {
         maxDownstreamServices = unavailableCount;
         criticalServiceCandidate = {
           id: comp.id,
@@ -82,7 +85,7 @@ class MetricsService {
       }
 
       // Largest Blast Radius Candidate (across all components)
-      if (downstreamCount > maxBlastRadius) {
+      if (ranked && downstreamCount > maxBlastRadius) {
         maxBlastRadius = downstreamCount;
         largestBlastRadiusCandidate = {
           id: comp.id,
@@ -93,7 +96,7 @@ class MetricsService {
       }
     }
 
-    return {
+    const metrics = {
       totalServices,
       totalApplications,
       totalDatabases,
@@ -104,8 +107,12 @@ class MetricsService {
       criticalServiceCandidate,
       largestBlastRadiusCandidate,
       suggestedCriticalityFormula: 'Unavailable components in a modeled single-component outage',
-      componentScores
+      componentScores,
+      blastRadiusRanked: ranked
     };
+    this.cachedGraph = graph;
+    this.cachedMetrics = metrics;
+    return metrics;
   }
 }
 

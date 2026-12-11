@@ -1,3 +1,4 @@
+const { pathStepBudget } = require('../graph/analysisBudget');
 const { simulateTopologyFailure } = require('../graph/failureModel');
 const datasetService = require('./dataset.service');
 const { traverseDownstream } = require('../graph/traversal');
@@ -36,13 +37,16 @@ class ImpactService {
     const directImpact = allImpacted.filter(item => item.distance === 1);
     const indirectImpact = allImpacted.filter(item => item.distance > 1);
     const ofType = type => allImpacted.filter(item => item.component.type === type).map(item => item.component);
-    const impactPaths = affected.map(([targetId, reason]) => {
+    let remaining = pathStepBudget;
+    const impactPaths = affected.flatMap(([targetId, reason]) => {
+      if (reason.distance + 1 > remaining) return [];
+      remaining -= reason.distance + 1;
       const nodeIds = [];
       for (let id = targetId; id !== null; id = reasons.get(id).parent) nodeIds.unshift(id);
       const nodeNames = nodeIds.map(id => graph.getComponent(id).name);
-      return { targetId, nodeIds, nodeNames, length: reason.distance, pathString: nodeNames.join(' → '),
+      return [{ targetId, nodeIds, nodeNames, length: reason.distance, pathString: nodeNames.join(' → '),
         requirement: reason.requirement, fallbackGroup: reason.group,
-        unavailableProviders: reason.providers?.map(id => graph.getComponent(id).name) };
+        unavailableProviders: reason.providers?.map(id => graph.getComponent(id).name) }];
     });
     const affectedApplications = ofType(ComponentType.APPLICATION);
     const otherNodes = graph.getAllComponents().length - rootIds.length;

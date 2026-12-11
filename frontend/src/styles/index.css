@@ -2761,3 +2761,5 @@ button.overview-card:hover { background:var(--bg-surface-raised); border-color:#
 .copilot-graph-builder ul { padding:5px 17px }
 .copilot-preview-map { height:260px; display:flex; border:1px solid var(--border-default); border-radius:7px; overflow:hidden }
 .copilot-preview-map .map-header { display:none }
+.map-overview-note { padding:4px 12px; color:var(--text-secondary); font-size:12px }
+.copilot-graph-builder select { padding:7px; border:1px solid var(--border-default); border-radius:6px; background:var(--bg-app); color:var(--text-primary); width:100% }

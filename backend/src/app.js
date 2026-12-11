@@ -31,7 +31,7 @@ const access = workspaceAccess(password, production);
 app.use((req, res, next) => /^\/api(?:\/|$)/i.test(req.path)
   ? access(req, res, next)
   : next());
-app.use(['/api/reviews/imports', '/api/reviews/contracts', '/api/reviews/kubernetes'], express.json({ limit: '2mb' }));
+app.use(['/api/reviews/imports', '/api/reviews/contracts', '/api/reviews/kubernetes', '/api/ai/graph/preview'], express.json({ limit: '2mb' }));
 app.use('/api/reviews/telemetry', express.json({ limit: '10mb' }));
 app.use(express.json());
 

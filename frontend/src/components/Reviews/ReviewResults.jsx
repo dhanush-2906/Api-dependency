@@ -44,6 +44,7 @@ export default function ReviewResults({ result }) {
     return { graph: { nodes, edges }, changes: statuses };
   }, [result]);
   const names = new Map(graph.nodes.map(node => [node.id, node.name]));
+  const sources = new Map(graph.nodes.map(node => [node.id, node.sourceFile]));
   const changedEdges = graph.edges.filter(edge => edge.change);
   const cyclic = new Set(diff.introducedCycles.map(edge => JSON.stringify([edge.source, edge.target])));
 
@@ -60,7 +61,7 @@ export default function ReviewResults({ result }) {
       </> : <div className="review-table"><table>
         <thead><tr><th>Change</th><th>Component or relationship</th><th>Source</th></tr></thead>
         <tbody>
-          {Object.entries(changes).map(([id, status]) => <tr key={id}><td data-change={status}>{status}</td><td>{names.get(id)}</td><td>{graph.nodes.find(node => node.id === id).sourceFile || 'Workspace'}</td></tr>)}
+          {Object.entries(changes).map(([id, status]) => <tr key={id}><td data-change={status}>{status}</td><td>{names.get(id)}</td><td>{sources.get(id) || 'Workspace'}</td></tr>)}
           {changedEdges.map(edge => <tr key={edge.id}><td data-change={edge.change}>{({ evidence: "Updated evidence", policy: "Policy edited" }[edge.change] || edge.change)}</td>
             <td>{names.get(edge.source)} → {names.get(edge.target)}{cyclic.has(edge.id) && <strong> · New cycle</strong>}</td><td>{evidenceLabel(edge)} · {edge.requirement || "required"}{edge.fallbackGroup && " (" + edge.fallbackGroup + ")"}{edge.declaredIn?.some(Boolean) && ' · ' + edge.declaredIn.filter(Boolean).join(', ')}</td></tr>)}
           {!changedEdges.length && !Object.keys(changes).length && <tr><td colSpan={3}>No topology changes.</td></tr>}
@@ -69,8 +70,11 @@ export default function ReviewResults({ result }) {
       {cyclic.size > 0 && <p className="review-cycle" role="status">{cyclic.size} added {cyclic.size === 1 ? 'relationship forms' : 'relationships form'} new dependency cycles.</p>}
     </section>
     <div className="review-findings">
-      <Exposure title="New potential exposure" groups={diff.newlyExposed} />
-      <Exposure title="Removed potential exposure" groups={diff.noLongerExposed} />
+      {diff.analysisWarnings?.map(message => <p className="review-cycle" key={message}>{message}</p>)}
+      {diff.exposureCalculated !== false && <>
+        <Exposure title="New potential exposure" groups={diff.newlyExposed} />
+        <Exposure title="Removed potential exposure" groups={diff.noLongerExposed} />
+      </>}
       {diff.blastRadiusChanges.length > 0 && <details className="review-exposure">
         <summary>Blast radius changes · {diff.blastRadiusChanges.length} components</summary>
         <ul>{diff.blastRadiusChanges.map(({ node, before, after }) => <li key={node.id}>{node.name} · {before} → {after} downstream</li>)}</ul>

@@ -1,4 +1,5 @@
 const { createHash } = require('node:crypto');
+const { withinTraversalBudget, pathStepBudget } = require('../graph/analysisBudget');
 const { simulateTopologyFailure, prepareFailureModel } = require('../graph/failureModel');
 const { edgeKey } = require('./topology');
 
@@ -46,6 +47,7 @@ function exposure(before, after, changedEdges) {
   const nodes = index(after.nodes, node => node.id);
   const edgeKeys = new Set(changedEdges.map(edgeKey));
   let remaining = 2000;
+  let remainingSteps = pathStepBudget;
   return after.nodes.filter(node => node.type === 'APPLICATION').flatMap(application => {
     const previous = walk(beforeLinks, application.id);
     const current = walk(afterLinks, application.id);
@@ -54,16 +56,19 @@ function exposure(before, after, changedEdges) {
     for (const sourceId of current.keys()) {
       if (sourceId === application.id || previous.has(sourceId)) continue;
       findingCount++;
-      if (remaining === 0 || findings.length === 100) continue;
-      remaining--;
+      if (remaining === 0 || remainingSteps === 0 || findings.length === 100) continue;
       const path = [];
       const changed = [];
-      for (let id = sourceId; id !== null; id = current.get(id)) {
+      for (let id = sourceId; id !== null && remainingSteps > 0; id = current.get(id)) {
+        remainingSteps--;
         path.push({ id, name: nodes.get(id).name });
         const target = current.get(id);
         if (edgeKeys.has(edgeKey({ source: id, target }))) changed.push({ source: id, target });
       }
-      findings.push({ sourceId, path, changed });
+      if (path.at(-1)?.id === application.id) {
+        findings.push({ sourceId, path, changed });
+        remaining--;
+      }
     }
     return findingCount ? [{ application, findings, findingCount }] : [];
   });
@@ -99,6 +104,45 @@ function survivingRoutes(removedEdges, links, nodes) {
   return result;
 }
 
+// Iterative depth-first passes avoid per-edge traversals and call-stack limits.
+function stronglyConnectedComponents(forward, reverse) {
+  const visited = new Set();
+  const finished = [];
+  for (const start of forward.keys()) {
+    if (visited.has(start)) continue;
+    visited.add(start);
+    const stack = [{ id: start, next: 0 }];
+    while (stack.length) {
+      const frame = stack.at(-1);
+      const edges = forward.get(frame.id);
+      if (frame.next < edges.length) {
+        const id = edges[frame.next++];
+        if (!visited.has(id)) {
+          visited.add(id);
+          stack.push({ id, next: 0 });
+        }
+      } else {
+        finished.push(stack.pop().id);
+      }
+    }
+  }
+  const component = new Map();
+  for (let index = finished.length - 1; index >= 0; index--) {
+    const start = finished[index];
+    if (component.has(start)) continue;
+    component.set(start, start);
+    const queue = [start];
+    for (let cursor = 0; cursor < queue.length; cursor++) {
+      for (const node of reverse.get(queue[cursor])) {
+        if (component.has(node)) continue;
+        component.set(node, start);
+        queue.push(node);
+      }
+    }
+  }
+  return component;
+}
+
 function compareGraphs(base, proposed) {
   const baselineNodes = index(base.nodes, node => node.id);
   const proposedNodes = index(proposed.nodes, node => node.id);
@@ -121,19 +165,27 @@ function compareGraphs(base, proposed) {
     return prior && evidence(prior) !== evidence(edge);
   });
   const afterLinks = adjacency(proposed);
-  const checked = new Map();
-  const introducedCycles = addedEdges.filter(edge => {
-    if (!checked.has(edge.target)) {
-      checked.set(edge.target, walk(afterLinks, edge.target));
-    }
-    return checked.get(edge.target).has(edge.source);
-  });
+  const components = stronglyConnectedComponents(afterLinks, adjacency(proposed, true));
+  const introducedCycles = addedEdges.filter(edge => components.get(edge.target) === components.get(edge.source));
+  const size = base.nodes.length + proposed.nodes.length;
+  const links = base.edges.length + proposed.edges.length;
+  const appCount = [base, proposed].reduce((count, graph) =>
+    count + graph.nodes.filter(node => node.type === 'APPLICATION').length, 0);
+  const canCompareExposure = withinTraversalBudget(size, links, appCount);
+  const canRankBlastRadius = withinTraversalBudget(size, links, size);
+  const canFindSurvivingRoutes = withinTraversalBudget(proposed.nodes.length, proposed.edges.length, removedEdges.length);
+  const analysisWarnings = [];
+  if (!canCompareExposure) analysisWarnings.push('Automatic application exposure comparison exceeded the analysis budget.');
+  if (!canRankBlastRadius) analysisWarnings.push('Automatic all-component blast radius ranking exceeded the analysis budget.');
+  if (!canFindSurvivingRoutes) analysisWarnings.push('Automatic alternative route checks exceeded the analysis budget.');
   return {
     addedNodes, removedNodes, changedNodes, addedEdges, removedEdges, introducedCycles, changedEvidence, changedPolicies,
-    newlyExposed: exposure(base, proposed, addedEdges),
-    noLongerExposed: exposure(proposed, base, removedEdges),
-    blastRadiusChanges: blastRadiusChanges(base, proposed),
-    survivingRoutes: survivingRoutes(removedEdges, afterLinks, proposedNodes)
+    exposureCalculated: canCompareExposure,
+    newlyExposed: canCompareExposure ? exposure(base, proposed, addedEdges) : [],
+    noLongerExposed: canCompareExposure ? exposure(proposed, base, removedEdges) : [],
+    blastRadiusChanges: canRankBlastRadius ? blastRadiusChanges(base, proposed) : [],
+    survivingRoutes: canFindSurvivingRoutes ? survivingRoutes(removedEdges, afterLinks, proposedNodes) : [],
+    analysisWarnings
   };
 }
 
@@ -150,6 +202,10 @@ function markdown(report, base, proposed) {
   ];
   for (const [heading, groups] of [['New potential exposure', report.newlyExposed], ['Removed potential exposure', report.noLongerExposed]]) {
     lines.push('## ' + heading, '');
+    if (!report.exposureCalculated) {
+      lines.push('Automatic comparison exceeded the analysis budget.', '');
+      continue;
+    }
     if (!groups.length) lines.push('None for applications.', '');
     const ordered = [...groups].sort((a, b) => (ownership(a.application).owner || '').localeCompare(ownership(b.application).owner || ''));
     for (const { application, findings, findingCount } of ordered) {
@@ -183,6 +239,8 @@ function markdown(report, base, proposed) {
     ...report.blastRadiusChanges.map(({ node, before, after }) => '- ' + escape(node.name) + ': ' + before + ' → ' + after + ' potentially affected components'));
   if (report.survivingRoutes.length) lines.push('', '## Remaining routes after relationship removal', '',
     ...report.survivingRoutes.map(({ path }) => '- ' + path.map(escape).join(' → ')));
+  if (report.analysisWarnings.length) lines.push('', '## Analysis coverage', '',
+    ...report.analysisWarnings.map(message => '- ' + message));
   return lines.join('\n') + '\n';
 }
 

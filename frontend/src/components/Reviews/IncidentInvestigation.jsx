@@ -69,6 +69,7 @@ export default function IncidentInvestigation({ versions }) {
       {result.totalCandidates > result.candidates.length && <p>Showing the top {result.candidates.length} of {result.totalCandidates} candidates.</p>}
       {result.candidates.map(item => <details className="incident-candidate" key={item.id}>
         <summary><strong>{item.name}</strong><span>{item.reachableTargets} of {result.targets.length} affected components{item.owner && ' · ' + item.owner}</span></summary>
+        {item.routes.length < item.reachableTargets && <p className="review-muted">Showing {item.routes.length} of {item.reachableTargets} routes.</p>}
         {item.routes.map(route => <div key={route.target}>
           <p>{route.path.join(' → ')}</p>
           {route.signals.map(signal => <small key={signal.provider + ' → ' + signal.consumer}>

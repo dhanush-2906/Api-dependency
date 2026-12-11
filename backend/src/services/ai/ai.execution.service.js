@@ -173,6 +173,7 @@ class AiExecutionService {
 
         // Identify Top Single Points of Failure (highest downstream reach)
         const spofCandidates = metrics.componentScores
+          .filter(item => item.criticalityScore !== null)
           .filter(c => c.type === 'SERVICE')
           .sort((a, b) => b.criticalityScore - a.criticalityScore)
           .slice(0, 3);

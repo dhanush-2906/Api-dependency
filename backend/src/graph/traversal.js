@@ -25,8 +25,8 @@ function traverseDownstream(graph, startId) {
   const all = [];
   const distances = { [startId]: 0 };
 
-  while (queue.length > 0) {
-    const { id: currentId, distance: currentDist } = queue.shift();
+  for (let index = 0; index < queue.length; index++) {
+    const { id: currentId, distance: currentDist } = queue[index];
 
     const forwardNeighbors = graph.forwardAdjacency.get(currentId) || new Set();
     for (const neighborId of forwardNeighbors) {
@@ -84,8 +84,8 @@ function traverseUpstream(graph, startId) {
   const all = [];
   const distances = { [startId]: 0 };
 
-  while (queue.length > 0) {
-    const { id: currentId, distance: currentDist } = queue.shift();
+  for (let index = 0; index < queue.length; index++) {
+    const { id: currentId, distance: currentDist } = queue[index];
 
     const reverseNeighbors = graph.reverseAdjacency.get(currentId) || new Set();
     for (const neighborId of reverseNeighbors) {

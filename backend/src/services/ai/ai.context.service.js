@@ -28,7 +28,7 @@ class AiContextService {
         id: c.id,
         name: c.name,
         type: c.type,
-        isUserCreated: datasetService.isUserCreated(c.id),
+        isUserCreated: c.sourceFile === 'user-created',
         directDependencies: upstream.map(u => u.name),
         directConsumers: downstream.map(d => d.name),
         directDependenciesCount: upstream.length,
@@ -46,7 +46,7 @@ class AiContextService {
           id: selectedComp.id,
           name: selectedComp.name,
           type: selectedComp.type,
-          isUserCreated: datasetService.isUserCreated(selectedComp.id),
+          isUserCreated: selectedComp.sourceFile === 'user-created',
           directDependencies: directUpstream,
           directConsumers: directDownstream
         };
@@ -54,15 +54,16 @@ class AiContextService {
     }
 
     // Build a compact text summary for LLM prompt injection
-    const topologyLines = componentSummaries.map(c => {
-      const deps = c.directDependencies.length > 0 ? c.directDependencies.join(', ') : 'None';
-      const consumers = c.directConsumers.length > 0 ? c.directConsumers.join(', ') : 'None';
+    const topologyLines = componentSummaries.slice(0, 50).map(c => {
+      const deps = c.directDependencies.length > 0 ? c.directDependencies.slice(0, 8).join(', ') : 'None';
+      const consumers = c.directConsumers.length > 0 ? c.directConsumers.slice(0, 8).join(', ') : 'None';
       return `- ${c.name} [Type: ${c.type}] | Depends on: [${deps}] | Consumed by: [${consumers}]`;
     });
 
     const summaryText = [
       `CURRENT ARCHITECTURE TOPOLOGY (${components.length} components, ${edges.length} canonical edges):`,
       ...topologyLines,
+      ...(componentSummaries.length > 50 ? ['This summary includes a sample of components and relationships.'] : []),
       '',
       `SYSTEM METRICS:`,
       `- Total Services: ${metrics.totalServices}`,

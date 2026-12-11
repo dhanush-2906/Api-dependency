@@ -1,11 +1,14 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { ReactFlowProvider } from '@xyflow/react';
+import commerceExample from './examples/commerce-100.txt?raw';
 import DependencyGraph from '../DependencyGraph/DependencyGraph';
 import { copilotGraphRequest } from '../../services/api';
 
 export default function GraphBuilder({ onDraft }) {
   const [description, setDescription] = useState('');
   const [preview, setPreview] = useState(null);
+  const [focus, setFocus] = useState('');
+  const [detailLimit, setDetailLimit] = useState(100);
   const [layout, setLayout] = useState('LR');
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
@@ -17,32 +20,63 @@ export default function GraphBuilder({ onDraft }) {
     try { await action(); } catch (err) { setError(err.response?.data?.error || err.message); } finally { setBusy(false); }
   }
   const graph = preview?.graph;
-  const names = new Map(graph?.nodes.map(node => [node.id, node.name]) ?? []);
+  const names = useMemo(() => new Map(graph?.nodes.map(node => [node.id, node.name]) ?? []), [graph]);
+  const visibleGraph = useMemo(() => {
+    if (!graph || !focus) return graph;
+    const neighborhood = new Set([focus]);
+    for (const { source, target } of graph.edges) {
+      if (source === focus) neighborhood.add(target);
+      if (target === focus) neighborhood.add(source);
+    }
+    return {
+      nodes: graph.nodes.filter(node => neighborhood.has(node.id)),
+      edges: graph.edges.filter(edge => neighborhood.has(edge.source) && neighborhood.has(edge.target))
+    };
+  }, [graph, focus]);
+  const descriptionTooLarge = new TextEncoder().encode(description).byteLength > 128 * 1024;
+
 
   return <div className="copilot-graph-builder">
     <form className="review-draft" onSubmit={event => {
       event.preventDefault();
+      if (descriptionTooLarge) return;
       setPreview(null);
+      setFocus('');
+      setDetailLimit(100);
       run(async () => setPreview(await copilotGraphRequest('preview', { description })));
     }}>
-      <label>Describe your system<textarea rows={6} maxLength={5000} value={description} onChange={event => {
+      <label>Describe your system<textarea rows={6} value={description} onChange={event => {
         setDescription(event.target.value); setPreview(null);
       }} disabled={busy} required placeholder="Storefront is an application. Storefront calls Catalog API. Catalog API uses Primary DB or Replica DB." /></label>
-      <p>Use component names and describe how they interact. When a model is configured, the description is sent to Hugging Face for extraction.</p>
-      <button className="btn btn-primary" disabled={busy || !description.trim()}>{busy && !preview ? 'Building…' : 'Preview graph'}</button>
+      <p>Use component names and describe how they interact. When configured, Hugging Face processes descriptions of up to 5,000 characters. Longer descriptions use local extraction.</p>
+      {descriptionTooLarge && <p className="review-error" role="status">Use up to 128 KiB of description text.</p>}
+      <div className="review-actions">
+        <button className="btn btn-secondary" type="button" disabled={busy} onClick={() => {
+          setDescription(commerceExample);
+          setPreview(null);
+          setError('');
+        }}>Load 100-node example</button>
+        <button className="btn btn-primary" disabled={busy || !description.trim() || descriptionTooLarge}>{busy && !preview ? 'Building…' : 'Preview graph'}</button>
+      </div>
     </form>
     {error && <p className="review-error" role="alert">{error}</p>}
     {preview && <section className="review-tool-result">
       <h3>Proposed topology</h3>
       <p>{graph.nodes.length} components · {graph.edges.length} relationships · {preview.extraction === 'model' ? 'Model-assisted extraction' : 'Local extraction'}</p>
       {preview.modelIssue && <p role="status">{preview.modelIssue} The preview uses local extraction.</p>}
+      {graph.nodes.length > 80 && <label>Focus preview component<select value={focus} onChange={event => setFocus(event.target.value)}>
+        <option value="">Full graph</option>
+        {graph.nodes.map(node => <option key={node.id} value={node.id}>{node.name}</option>)}
+      </select></label>}
       <div className="copilot-preview-map"><ReactFlowProvider>
-        <DependencyGraph graphData={graph} reviewChanges={graphChanges} mode="NORMAL" layoutDirection={layout}
+        <DependencyGraph graphData={visibleGraph} reviewChanges={graphChanges} mode="NORMAL" layoutDirection={layout}
           onToggleLayout={() => setLayout(layout === 'LR' ? 'TB' : 'LR')} />
       </ReactFlowProvider></div>
       <details><summary>Components and relationships</summary>
-        <ul>{graph.nodes.map(node => <li key={node.id}>{node.name} · {node.type}</li>)}</ul>
-        <ul>{graph.edges.map(edge => <li key={edge.id}>{names.get(edge.source)} → {names.get(edge.target)} · {edge.requirement}</li>)}</ul>
+        <ul>{graph.nodes.slice(0, detailLimit).map(node => <li key={node.id}>{node.name} · {node.type}</li>)}</ul>
+        <ul>{graph.edges.slice(0, detailLimit).map(edge => <li key={edge.id}>{names.get(edge.source)} → {names.get(edge.target)} · {edge.requirement}</li>)}</ul>
+        {detailLimit < Math.max(graph.nodes.length, graph.edges.length) &&
+          <button type="button" className="btn btn-secondary" onClick={() => setDetailLimit(limit => limit + 100)}>Show more</button>}
       </details>
       {preview.evidence?.length > 0 && <details><summary>Review supporting quotes</summary>
         <ul>{preview.evidence.map(item => <li key={item.source + '/' + item.target}>

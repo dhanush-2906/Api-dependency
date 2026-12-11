@@ -129,6 +129,8 @@ Signed-in users can follow owning teams from the bell menu. Applying a topology 
 
 ### Build a graph from a description
 
+The builder accepts up to 128 KiB of description text. Drafts use a 4 MiB topology size budget instead of a component count. Descriptions longer than 5,000 characters use local extraction, which works best with explicit statements and repeated component names. Larger maps use a grid overview and can be narrowed to a component's direct neighborhood. Automatic whole-graph rankings and report paths have processing budgets. The dashboard and reports indicate when detailed analysis is reduced. A selected component's outage still reports exact affected counts.
+
 Open **Copilot → Build graph**. Describe the named services, applications, databases, and how they interact. For example, “Storefront is an application. Storefront calls Catalog API. Catalog API uses Primary DB or Replica DB.”
 
 Preview the proposed graph and review any questions. **Save and review draft** opens a comparison against the live workspace. You can edit the draft before applying it. A configured Hugging Face model can interpret free-form descriptions. Local extraction handles explicit sentences if the model is unavailable. The original paragraph is used for extraction. The persisted draft contains the resulting components and relationships.

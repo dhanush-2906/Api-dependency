@@ -23,7 +23,7 @@ import CustomNode from './CustomNode';
 import PathExplorer, { findDependencyPath } from './PathExplorer';
 import EdgeEvidence, { evidenceLabel } from "./EdgeEvidence";
 import Legend from './Legend';
-import { getLayoutedElements } from '../../utils/layout';
+import { getLayoutedElements, usesOverviewLayout } from '../../utils/layout';
 
 const nodeTypes = {
   custom: CustomNode
@@ -61,6 +61,8 @@ function GraphInner({
   const path = useMemo(() => scope === 'path' ? findDependencyPath(graphData, pathSource, pathTarget) : [],
     [graphData, scope, pathSource, pathTarget]);
   const { fitView, setCenter, getNode } = useReactFlow();
+  const overviewLayout = usesOverviewLayout(nodes.length, edges.length);
+  const minZoom = nodes.length > 80 ? 0.01 : 0.2;
 
   // Process nodes and layout
   useEffect(() => {
@@ -237,16 +239,16 @@ function GraphInner({
 
   useEffect(() => {
     if (mode !== 'NORMAL' && scope === 'path') setScope('all');
-    const frame = requestAnimationFrame(() => fitView({ padding: 0.12 }));
+    const frame = requestAnimationFrame(() => fitView({ padding: 0.12, minZoom }));
     return () => cancelAnimationFrame(frame);
-  }, [fitView, graphData, scope, layoutDirection, scope === 'focus' ? selectedDetails : null, mode, panel, depth, path]);
+  }, [fitView, graphData, scope, layoutDirection, scope === 'focus' ? selectedDetails : null, mode, panel, depth, path, minZoom]);
 
   const onNodeClick = useCallback((_, node) => {
     onSelectComponent?.(node.id);
   }, [onSelectComponent]);
 
   const handleFitView = () => {
-    fitView({ padding: 0.2, duration: 300 });
+    fitView({ padding: 0.2, duration: 300, minZoom });
   };
 
   const handleCenterSelected = () => {
@@ -334,8 +336,9 @@ function GraphInner({
         onSelectionChange={({ edges: selected }) => { if (selected.length) setEvidenceKey(selected[0].id); }}
         onPaneClick={() => setEvidenceKey(null)}
         fitView
-        fitViewOptions={{ padding: 0.2 }}
-        minZoom={0.2}
+        fitViewOptions={{ padding: 0.2, minZoom }}
+        minZoom={minZoom}
+        onlyRenderVisibleElements={overviewLayout}
         maxZoom={1.8}
       >
         <Background color="#1a2744" gap={24} size={1} />
@@ -369,6 +372,7 @@ function GraphInner({
         <strong>Why this component is affected</strong>
         <span>{explanation.nodeNames.join(' → ')}</span>
       </div>}
+      {overviewLayout && <p className="map-overview-note">Grid overview</p>}
       <details className="map-legend"><summary>Map legend</summary><Legend mode={mode} showEvidence={mode === "NORMAL" && graphData?.edges.some(edge => edge.observed)} /></details>
     </section>
   );

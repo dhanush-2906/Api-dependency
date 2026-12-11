@@ -117,6 +117,8 @@ export default function ImpactResultsPanel({
         </details>}
       </div>}
 
+      {impactPaths && impactPaths.length < totalAffected && <p className="review-muted">Showing {impactPaths.length} of {totalAffected} impact paths.</p>}
+
       {/* Affected Client Applications with "Why?" Explanation */}
       {affectedApplications && affectedApplications.length > 0 && (
         <div style={{ marginBottom: 14 }}>

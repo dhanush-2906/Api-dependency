@@ -15,6 +15,7 @@ export default function MetricCards({ metrics, onSelectComponent }) {
             <Icon /><div><small>{label}</small><b>{component.name}</b><span>{count} {unit}</span></div><ArrowUpRight size={14} />
           </button>)}
       </div>
+      {metrics.blastRadiusRanked === false && <p className="review-muted">Select a component to simulate its blast radius in this topology.</p>}
       {critical && critical.id !== risk?.id && <button className="critical-link" onClick={() => onSelectComponent(critical.id)}>Highest impact service · {critical.name} ↗</button>}
     </section>
   );

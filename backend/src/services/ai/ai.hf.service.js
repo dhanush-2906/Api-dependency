@@ -53,14 +53,12 @@ class AiHfService {
         signal: controller.signal
       });
 
-      clearTimeout(timer);
-
       if (!response.ok) {
-        const errText = await response.text();
         return {
           success: false,
           text: null,
-          error: `Hugging Face API returned HTTP ${response.status}: ${errText}`
+          status: response.status,
+          error: `Hugging Face API returned HTTP ${response.status}.`
         };
       }
 
@@ -69,7 +67,7 @@ class AiHfService {
         ? data.choices[0].message.content
         : null;
 
-      if (!content) {
+      if (typeof content !== 'string' || !content.trim()) {
         return {
           success: false,
           text: null,
@@ -83,7 +81,6 @@ class AiHfService {
         error: null
       };
     } catch (err) {
-      clearTimeout(timer);
       if (err.name === 'AbortError') {
         return {
           success: false,
@@ -94,8 +91,10 @@ class AiHfService {
       return {
         success: false,
         text: null,
-        error: `Hugging Face request error: ${err.message}`
+        error: 'The Hugging Face request failed.'
       };
+    } finally {
+      clearTimeout(timer);
     }
   }
 }

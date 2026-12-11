@@ -35,6 +35,7 @@ export default function GraphBuilder({ onDraft }) {
     {preview && <section className="review-tool-result">
       <h3>Proposed topology</h3>
       <p>{graph.nodes.length} components · {graph.edges.length} relationships · {preview.extraction === 'model' ? 'Model-assisted extraction' : 'Local extraction'}</p>
+      {preview.modelIssue && <p role="status">{preview.modelIssue} The preview uses local extraction.</p>}
       <div className="copilot-preview-map"><ReactFlowProvider>
         <DependencyGraph graphData={graph} reviewChanges={graphChanges} mode="NORMAL" layoutDirection={layout}
           onToggleLayout={() => setLayout(layout === 'LR' ? 'TB' : 'LR')} />
@@ -43,6 +44,11 @@ export default function GraphBuilder({ onDraft }) {
         <ul>{graph.nodes.map(node => <li key={node.id}>{node.name} · {node.type}</li>)}</ul>
         <ul>{graph.edges.map(edge => <li key={edge.id}>{names.get(edge.source)} → {names.get(edge.target)} · {edge.requirement}</li>)}</ul>
       </details>
+      {preview.evidence?.length > 0 && <details><summary>Review supporting quotes</summary>
+        <ul>{preview.evidence.map(item => <li key={item.source + '/' + item.target}>
+          {names.get(item.source)} → {names.get(item.target)} · “{item.quote}”
+        </li>)}</ul>
+      </details>}
       {preview.questions.length > 0 && <details open><summary>Review these details ({preview.questions.length})</summary>
         <ul>{preview.questions.map((question, index) => <li key={index}>{question}</li>)}</ul>
       </details>}

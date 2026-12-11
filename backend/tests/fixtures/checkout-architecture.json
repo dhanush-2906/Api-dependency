@@ -1,0 +1,26 @@
+{
+  "description": "Customer Portal is a web application that sends requests to Checkout API. Checkout API calls Auth Service before accepting an order. Checkout API writes to Orders Primary DB with Orders Replica DB as a fallback. Checkout API optionally uses Redis Cache. Checkout API calls Payment Gateway to authorize payments. Notification Worker depends on Checkout API and calls Email Provider. Reporting API reads from Orders Replica DB. Reporting API never calls Payment Gateway. Payment Gateway is an external gateway. Email Provider is an external system. Redis Cache is a service.",
+  "components": {
+    "customer-portal": "APPLICATION",
+    "checkout-api": "SERVICE",
+    "auth-service": "SERVICE",
+    "orders-primary-db": "DATABASE",
+    "orders-replica-db": "DATABASE",
+    "redis-cache": "SERVICE",
+    "payment-gateway": "EXTERNAL",
+    "notification-worker": "SERVICE",
+    "email-provider": "EXTERNAL",
+    "reporting-api": "SERVICE"
+  },
+  "relationships": [
+    ["checkout-api", "customer-portal", "required"],
+    ["auth-service", "checkout-api", "required"],
+    ["orders-primary-db", "checkout-api", "fallback"],
+    ["orders-replica-db", "checkout-api", "fallback"],
+    ["redis-cache", "checkout-api", "optional"],
+    ["payment-gateway", "checkout-api", "required"],
+    ["checkout-api", "notification-worker", "required"],
+    ["email-provider", "notification-worker", "required"],
+    ["orders-replica-db", "reporting-api", "required"]
+  ]
+}

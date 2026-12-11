@@ -22,6 +22,7 @@ app.disable('x-powered-by');
 
 app.use(require('./workspaceAccess')(process.env.WORKSPACE_PASSWORD, process.env.NODE_ENV === 'production'));
 if (process.env.NODE_ENV !== 'production' && !process.env.WORKSPACE_PASSWORD) app.use(cors());
+app.use('/api/reviews/imports', express.json({ limit: '2mb' }));
 app.use(express.json());
 
 // API Routes
@@ -33,6 +34,7 @@ app.use('/api/analysis', analysisRoutes);
 app.use('/api/metrics', metricsRoutes);
 app.use('/api/validation', validationRoutes);
 app.use('/api/ai', aiRoutes);
+app.use('/api/reviews', require('./routes/review.routes'));
 
 app.use('/api', (req, res) => res.status(404).json({ success: false, error: 'Unknown API route' }));
 
@@ -56,7 +58,7 @@ if (fs.existsSync(frontendDist)) {
 
 // Central Error Handler
 app.use((err, req, res, next) => {
-  console.error('Server error:', err);
+  if (!err.status || err.status >= 500) console.error('Server error:', err);
   res.status(err.status || 500).json({
     success: false,
     error: process.env.NODE_ENV === 'production' && (!err.status || err.status >= 500)

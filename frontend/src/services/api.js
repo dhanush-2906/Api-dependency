@@ -102,3 +102,8 @@ export const getAiSuggestions = async (selectedComponentId = null) => {
   });
   return res.data.data;
 };
+
+export async function reviewRequest(path, method = 'get', data, params) {
+  const result = await client.request({ url: '/reviews' + path, method, data, params });
+  return result.data.data;
+}

@@ -1,0 +1,34 @@
+name: Topology review
+on:
+  pull_request:
+    paths:
+      - 'backend/data/**/*.yaml'
+      - 'backend/data/**/*.yml'
+permissions:
+  contents: read
+jobs:
+  impact:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --prefix backend --omit=dev
+      - name: Compare manifest versions
+        env:
+          BASE_REVISION: ${{ github.event.pull_request.base.sha }}
+        run: |
+          baseline="$(mktemp -d)"
+          git merge-base HEAD "$BASE_REVISION" > "$baseline/base"
+          git archive "$(cat "$baseline/base")" backend/data | tar -x -C "$baseline"
+          node backend/scripts/review-topology.js "$baseline/backend/data" backend/data > dependency-change-review.md
+          head -c 500000 dependency-change-review.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dependency-change-review
+          path: dependency-change-review.md

@@ -1,7 +1,7 @@
 import React from 'react';
-import { Activity, Command, Database, ListChecks, RotateCcw, Sparkles } from 'lucide-react';
+import { Activity, Command, Database, GitCompareArrows, ListChecks, RotateCcw, Sparkles } from 'lucide-react';
 
-export default function Header({ onOpenValidation, onOpenPalette, onResetEcosystem, onOpenCopilot, isCopilotOpen, validationReport, onRunScenario, components }) {
+export default function Header({ onOpenReview, onOpenValidation, onOpenPalette, onResetEcosystem, onOpenCopilot, isCopilotOpen, validationReport, onRunScenario, components }) {
   const scenarios = [
     ['auth-service', 'FAILURE', 'Auth outage'],
     ['inventory-service', 'CHANGE', 'Inventory change'],
@@ -13,6 +13,7 @@ export default function Header({ onOpenValidation, onOpenPalette, onResetEcosyst
     <header className="app-header">
       <div className="workspace-brand"><Activity size={23} aria-hidden="true" />Dependency Intelligence</div>
       <nav className="workspace-tools" aria-label="Workspace tools">
+        <button onClick={onOpenReview}><GitCompareArrows size={16} /> Change review</button>
         <button onClick={onOpenPalette} title="Open commands (Ctrl or Cmd + K)"><Command size={16} /> Commands</button>
         <details className="workspace-menu" onKeyDown={event => {
           if (event.key === 'Escape') { event.currentTarget.open = false; event.currentTarget.querySelector('summary').focus(); }

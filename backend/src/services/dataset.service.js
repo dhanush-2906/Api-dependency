@@ -56,17 +56,23 @@ class DatasetService {
   _rebuildGraph() {
     const storeState = ecosystemStore.getState();
 
-    // 1. Clone seed records
-    let records = (this.seedValidRecords || []).map(rec => ({ ...rec }));
+    // A reviewed topology can replace the seed while retaining the usual CRUD overlay.
+    const active = getDatabase().prepare('SELECT graph FROM active_topology WHERE id = 1').get();
+    const snapshot = active ? JSON.parse(active.graph) : null;
+    let records = snapshot ? this._snapshotRecords(snapshot).filter(record => record.filename !== 'user-created') :
+      this.seedValidRecords.map(record => ({ ...record }));
+
+    const deletedNames = records.filter(record => storeState.deletedIds.includes(record._id || toComponentId(record.serviceName)))
+      .map(record => toComponentId(record.serviceName));
 
     // 2. Apply deletions — remove seed components marked as deleted
     records = records.filter(rec => {
-      const id = toComponentId(rec.serviceName);
+      const id = rec._id || toComponentId(rec.serviceName);
       return !storeState.deletedIds.includes(id);
     });
 
     // Inferred components have no YAML record. Materialize their persisted edits.
-    const declared = new Set(records.map(record => toComponentId(record.serviceName)));
+    const declared = new Set(records.map(record => record._id || toComponentId(record.serviceName)));
     for (const id of Object.keys(storeState.updates)) {
       if (!declared.has(id) && !storeState.deletedIds.includes(id)) {
         const names = records.flatMap(record => [...record.dependencies, ...record.consumers]);
@@ -77,7 +83,7 @@ class DatasetService {
 
     // 3. Apply updates to seed components
     records = records.map(rec => {
-      const id = toComponentId(rec.serviceName);
+      const id = rec._id || toComponentId(rec.serviceName);
       const patch = storeState.updates[id];
       if (!patch) return rec;
       return {
@@ -97,20 +103,61 @@ class DatasetService {
         consumers: uc.consumers || [],
         filename: 'user-created',
         filePath: null,
+        ownership: snapshot?.nodes.find(node => node.id === uc._id)?.metadata?.ownership,
         _isUserCreated: true,
         _id: uc._id
       });
     }
 
     // 5. Normalize and build graph from the merged records
-    const hidden = new Set(storeState.deletedIds);
+    const hidden = new Set([...storeState.deletedIds, ...deletedNames]);
     for (const component of storeState.components) hidden.delete(component._id);
     for (const record of records) {
       record.dependencies = record.dependencies.filter(name => !hidden.has(toComponentId(name)));
       record.consumers = record.consumers.filter(name => !hidden.has(toComponentId(name)));
     }
     this.normalizedData = normalizeDataset(records);
+    if (snapshot) {
+      const provenance = new Map(snapshot.edges.map(edge => [JSON.stringify([edge.source, edge.target]), edge]));
+      for (const edge of this.normalizedData.edges) {
+        const original = provenance.get(JSON.stringify([edge.source, edge.target]));
+        if (original) {
+          edge.declaredIn = original.declaredIn || edge.declaredIn;
+          edge.origins = original.origins || edge.origins;
+        }
+      }
+    }
     this.graph = DependencyGraph.fromNormalizedData(this.normalizedData);
+  }
+
+  _snapshotRecords(snapshot) {
+    const records = new Map(snapshot.nodes.map(node => [node.id, {
+      _id: node.id,
+      serviceName: node.name,
+      type: node.type,
+      ownership: node.metadata?.ownership,
+      filename: node.sourceFile,
+      dependencies: [],
+      consumers: []
+    }]));
+    for (const edge of snapshot.edges) {
+      records.get(edge.target).dependencies.push(records.get(edge.source).serviceName);
+    }
+    return [...records.values()];
+  }
+
+  replaceTopology(snapshot) {
+    const db = getDatabase();
+    db.transaction(() => {
+      ecosystemStore.reset();
+      for (const record of this._snapshotRecords(snapshot)) {
+        if (record.filename === 'user-created') {
+          ecosystemStore.addComponent({ ...record, name: record.serviceName });
+        }
+      }
+      db.prepare('INSERT OR REPLACE INTO active_topology (id, graph) VALUES (1, ?)').run(JSON.stringify(snapshot));
+      this._rebuildGraph();
+    })();
   }
 
   /**
@@ -269,8 +316,12 @@ class DatasetService {
    */
   resetEcosystem() {
     this.ensureInitialized();
-    ecosystemStore.reset();
-    this._rebuildGraph();
+    const db = getDatabase();
+    db.transaction(() => {
+      ecosystemStore.reset();
+      db.prepare('DELETE FROM active_topology').run();
+      this._rebuildGraph();
+    })();
     return this.getSummary();
   }
 

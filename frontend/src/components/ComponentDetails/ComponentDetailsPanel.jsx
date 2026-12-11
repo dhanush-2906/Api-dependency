@@ -5,11 +5,19 @@ export default function ComponentDetailsPanel({ selectedDetails, onSimulateFailu
   if (!selectedDetails) return <div className="inspector-section"><h2 className="panel-heading">Component inspector</h2><p>Select a component to see its dependencies.</p></div>;
   const { component, directDownstream, directUpstream, totalDownstreamCount, totalUpstreamCount } = selectedDetails;
 
+  const ownership = component.metadata?.ownership;
+
   return (
     <section className="component-profile" aria-label="Component inspector">
       <div className="profile-type"><Layers size={14}/>{component.type === 'SERVICE' ? 'API service' : component.type.toLowerCase()}</div>
       <h2 className="inspector-title">{component.name}</h2>
       <div className="profile-subtitle">{component.isUserCreated ? 'Custom component' : component.sourceFile || 'Inferred from dependencies'}</div>
+      {ownership?.owner && <p className="profile-subtitle">Owner · {ownership.owner}</p>}
+      {ownership?.tests && <p className="profile-subtitle">Test suite · {ownership.tests}</p>}
+      {(ownership?.repository || ownership?.runbook) && <div className="profile-links">
+        {ownership.repository && <a href={ownership.repository} target="_blank" rel="noreferrer">Repository ↗</a>}
+        {ownership.runbook && <a href={ownership.runbook} target="_blank" rel="noreferrer">Runbook ↗</a>}
+      </div>}
       <div className="reach-pair">
         <div><small><ArrowUpLeft size={14}/> Upstream</small><strong>{totalUpstreamCount}</strong><span>{directUpstream.length} direct</span></div>
         <div><small><ArrowDownRight size={14}/> Downstream</small><strong>{totalDownstreamCount}</strong><span>{directDownstream.length} direct</span></div>

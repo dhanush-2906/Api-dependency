@@ -2643,3 +2643,59 @@ button.overview-card:hover { background:var(--bg-surface-raised); border-color:#
 .workspace-dialog { margin:auto; padding:0; border:0; background:transparent; color:var(--text-primary); max-width:min(96vw,760px); max-height:93dvh; overflow:auto }
 .workspace-dialog::backdrop { background:rgb(5 10 15 / 76%); backdrop-filter:blur(3px) }
 .workspace-dialog .modal-panel, .workspace-dialog .palette-panel { max-width:92vw; max-height:88dvh }
+
+.review-shell { width:min(90vw, 1180px); background:var(--bg-surface); border:1px solid var(--border-strong); border-radius:12px; padding:18px; display:grid; gap:14px }
+.workspace-dialog:has(.review-shell) { max-width:96vw; border-radius:12px }
+.review-title, .review-title > div, .review-result-heading { display:flex; align-items:center; justify-content:space-between; gap:10px }
+.review-title h2 { font-size:22px; letter-spacing:-.035em }
+.review-title svg { color:var(--brand-primary) }
+.review-grid, .review-create, .review-actions { display:flex; align-items:end; gap:8px; flex-wrap:wrap }
+.review-grid label, .review-create label { flex:1 1 180px; min-width:0 }
+.review-shell label { display:grid; gap:5px; font-size:13px; color:var(--text-secondary) }
+.review-shell input, .review-shell select { min-height:36px; padding:6px 9px; width:100%; background:var(--bg-app); border:1px solid var(--border-default); border-radius:6px; color:var(--text-primary) }
+.review-draft, .review-import { display:grid; gap:10px; padding:12px; border:1px solid var(--border-default); border-radius:8px }
+.review-draft > button, .review-import > button { justify-self:start }
+.review-error { color:#ffacb6 }
+.review-notice { color:var(--brand-primary) }
+.review-results { display:grid; grid-template-columns:minmax(0, 2fr) minmax(220px, 1fr); gap:14px }
+.review-map, .review-findings { border:1px solid var(--border-default); border-radius:8px; overflow:hidden }
+.review-result-heading { padding:12px; align-items:start }
+.review-result-heading p, .review-exposure p, .review-exposure span { color:var(--text-secondary); font-size:12px }
+.review-key { display:flex; gap:15px; padding:0 12px 8px; font-size:12px }
+.review-graph { display:flex; height:400px }
+.review-graph .map-header { display:none }
+.review-table { max-height:400px; overflow:auto }
+.review-table table { width:100%; border-collapse:collapse; font-size:13px; text-align:left }
+.review-table :is(td, th) { padding:8px 12px; border-top:1px solid var(--border-default); overflow-wrap:anywhere }
+.review-node-change { font-size:11px; text-transform:capitalize }
+[data-change="added"] { color:#a5e7bb; border-color:#68b388 }
+[data-change="removed"] { color:#f6a0a9; border-color:#ef8995 }
+.enterprise-node[data-change="removed"] { border-style:dashed }
+[data-change="edited"] { color:#f6ca91; border-color:#d0a46d }
+.review-cycle { padding:8px 12px; color:#f6ca91 }
+.review-exposure { padding:12px; display:grid; gap:8px }
+.review-exposure h3 { font-size:15px }
+.review-exposure h3 span { margin-left:4px; font-weight:400 }
+.review-exposure summary { cursor:pointer; padding:8px; background:var(--bg-surface-raised); border-radius:5px; font-size:13px }
+.review-exposure ul { padding:8px 10px 8px 26px; font-size:12px; line-height:1.6 }
+.review-exposure .review-highlight { color:#f6ca91; font-weight:bold }
+@media(max-width:760px) {
+  .review-results { grid-template-columns:1fr }
+  .review-shell { padding:12px }
+  .review-graph { height:330px }
+}
+.path-explorer, .graph-depth { padding:8px 14px; background:var(--bg-surface); font-size:12px; border-bottom:1px solid var(--border-default) }
+.path-explorer label { display:grid; flex:1 1 120px; min-width:0; gap:4px }
+.path-explorer select, .graph-depth select { color:var(--text-primary); background:var(--bg-app); border:1px solid var(--border-default); border-radius:5px; padding:5px }
+.path-explorer details, .path-explorer p { margin-top:8px }
+.path-explorer ul { padding:5px 0 0 18px }
+.graph-depth { display:flex; align-items:center; gap:8px }
+.profile-links { display:flex; gap:10px; margin-top:8px; font-size:12px }
+.profile-links a { color:var(--brand-primary) }
+.workspace-tools { flex-wrap:wrap }
+.review-shell textarea { color:var(--text-primary); background:var(--bg-app); border:1px solid var(--border-default); border-radius:6px; padding:7px; font:inherit; resize:vertical; min-height:36px }
+.review-note { border-top:1px solid var(--border-default); padding:8px 0; overflow-wrap:anywhere; font-size:13px }
+.review-note strong { text-transform:capitalize }
+.review-note small { margin-left:5px; color:var(--text-muted) }
+.review-note p { margin-top:4px; white-space:pre-wrap }
+.graph-explanation { display:grid; gap:4px; padding:9px 14px; background:#322c24; color:#ffdaaa; font-size:12px; border-top:1px solid var(--border-default) }

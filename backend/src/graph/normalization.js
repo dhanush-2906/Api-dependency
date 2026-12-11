@@ -25,6 +25,7 @@ function normalizeDataset(validRecords) {
       name: rec.serviceName,
       type: inferComponentType(rec.serviceName, rec.type),
       metadata: {
+        ...(rec.ownership ? { ownership: rec.ownership } : {}),
         rawType: rec.type,
         declaredDependencies: rec.dependencies,
         declaredConsumers: rec.consumers

@@ -57,6 +57,31 @@ function initDatabase(dbPath = config.sqliteDbPath) {
       deleted_at TEXT NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS topology_versions (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      kind TEXT NOT NULL CHECK (kind IN ('snapshot', 'draft')),
+      base_id TEXT REFERENCES topology_versions(id),
+      created_at TEXT NOT NULL,
+      graph TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS topology_review_notes (
+      id INTEGER PRIMARY KEY,
+      base_id TEXT NOT NULL REFERENCES topology_versions(id),
+      proposed_id TEXT NOT NULL REFERENCES topology_versions(id),
+      decision TEXT NOT NULL CHECK (decision IN ('comment', 'approved', 'changes requested')),
+      note TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_review_notes_pair ON topology_review_notes(base_id, proposed_id, id);
+
+    CREATE TABLE IF NOT EXISTS active_topology (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      graph TEXT NOT NULL
+    );
+
     CREATE INDEX IF NOT EXISTS idx_user_components_name ON user_components(name);
   `);
 

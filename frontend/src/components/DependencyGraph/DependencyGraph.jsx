@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ReactFlow,
   Controls,
@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 
 import CustomNode from './CustomNode';
+import PathExplorer, { findDependencyPath } from './PathExplorer';
 import Legend from './Legend';
 import { getLayoutedElements } from '../../utils/layout';
 
@@ -37,13 +38,19 @@ function GraphInner({
   layoutDirection,
   onToggleLayout,
   onReset,
-  panel
+  panel,
+  reviewChanges
 }) {
   const [nodes, setNodes, onNodesChange] = useNodesState([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState([]);
   const [showMinimap, setShowMinimap] = useState(false);
 
-  const [scope, setScope] = useState(() => window.innerWidth <= 600 ? 'focus' : 'all');
+  const [scope, setScope] = useState(() => !reviewChanges && window.innerWidth <= 600 ? 'focus' : 'all');
+  const [depth, setDepth] = useState(1);
+  const [pathSource, setPathSource] = useState('');
+  const [pathTarget, setPathTarget] = useState('');
+  const path = useMemo(() => scope === 'path' ? findDependencyPath(graphData, pathSource, pathTarget) : [],
+    [graphData, scope, pathSource, pathTarget]);
   const { fitView, setCenter, getNode } = useReactFlow();
 
   // Process nodes and layout
@@ -92,7 +99,14 @@ function GraphInner({
     const subset = mode === 'NORMAL'
       ? new Set([selectedComponentId, ...directUpstreamSet, ...directDownstreamSet])
       : new Set(statusMap.keys());
-    const visible = id => scope === 'all' || !selectedComponentId || subset.has(id);
+    if (mode === 'NORMAL' && scope === 'focus') {
+      for (const entry of selectedDetails?.upstreamReach || []) if (entry.distance <= depth) subset.add(entry.component.id);
+      for (const entry of selectedDetails?.downstreamReach || []) if (entry.distance <= depth) subset.add(entry.component.id);
+    }
+    const edgeKey = edge => JSON.stringify([edge.source, edge.target]);
+    const pathEdges = new Set(path.map(edgeKey));
+    const pathNodes = new Set(path.flatMap(edge => [edge.source, edge.target]));
+    const visible = id => scope === 'path' ? !path.length || pathNodes.has(id) : scope === 'all' || !selectedComponentId || subset.has(id);
     const rawNodes = graphData.nodes.filter(n => visible(n.id)).map(n => {
       let nodeStatus = 'NORMAL';
       let isDirectNeighbor = false;
@@ -125,6 +139,7 @@ function GraphInner({
         data: {
           id: n.id,
           name: n.name,
+          change: reviewChanges?.[n.id],
           type: n.type,
           status: nodeStatus,
           distance: distanceMap.get(n.id),
@@ -136,7 +151,7 @@ function GraphInner({
       };
     });
 
-    const rawEdges = graphData.edges.filter(e => visible(e.source) && visible(e.target)).map(e => {
+    const rawEdges = graphData.edges.filter(e => path.length ? pathEdges.has(edgeKey(e)) : visible(e.source) && visible(e.target)).map(e => {
       let edgeColor = '#475767';
       let strokeWidth = 1.5;
       let animated = false;
@@ -164,8 +179,18 @@ function GraphInner({
         }
       }
 
+      if (pathEdges.has(edgeKey(e))) {
+        edgeColor = '#9be6be';
+        strokeWidth = 3;
+      }
+
+      if (e.change) {
+        edgeColor = e.change === 'added' ? '#9be6be' : '#f6a0a9';
+        strokeWidth = 3;
+      }
+
       return {
-        id: e.id,
+        id: edgeKey(e),
         source: e.source,
         target: e.target,
         sourceHandle: layoutDirection === 'TB' ? 'bottom' : undefined,
@@ -173,7 +198,8 @@ function GraphInner({
         animated,
         style: {
           stroke: edgeColor,
-          strokeWidth
+          strokeWidth,
+          strokeDasharray: e.change === "removed" ? "6 4" : undefined
         },
         markerEnd: {
           type: MarkerType.ArrowClosed,
@@ -187,15 +213,16 @@ function GraphInner({
     const layouted = getLayoutedElements(rawNodes, rawEdges, layoutDirection);
     setNodes(layouted.nodes);
     setEdges(layouted.edges);
-  }, [graphData, selectedComponentId, selectedDetails, mode, impactData, layoutDirection, scope]);
+  }, [graphData, selectedComponentId, selectedDetails, mode, impactData, layoutDirection, scope, reviewChanges, depth, path]);
 
   useEffect(() => {
+    if (mode !== 'NORMAL' && scope === 'path') setScope('all');
     const frame = requestAnimationFrame(() => fitView({ padding: 0.12 }));
     return () => cancelAnimationFrame(frame);
-  }, [fitView, graphData, scope, layoutDirection, scope === 'focus' ? selectedDetails : null, mode, panel]);
+  }, [fitView, graphData, scope, layoutDirection, scope === 'focus' ? selectedDetails : null, mode, panel, depth, path]);
 
   const onNodeClick = useCallback((_, node) => {
-    onSelectComponent(node.id);
+    onSelectComponent?.(node.id);
   }, [onSelectComponent]);
 
   const handleFitView = () => {
@@ -215,13 +242,24 @@ function GraphInner({
     }
   };
 
+  const explanation = mode !== 'NORMAL'
+    ? impactData?.impactPaths?.find(item => item.targetId === selectedComponentId)
+    : null;
+
   return (
     <section className="map-panel">
       <div className="map-header"><div><h2>Dependency map</h2><small>Provider → consumer</small></div>
-        <select aria-label="Map scope" value={scope} onChange={event => setScope(event.target.value)}>
+        {!reviewChanges && <select aria-label="Map scope" value={scope} onChange={event => setScope(event.target.value)}>
           <option value="all">Full graph</option><option value="focus" disabled={!selectedComponentId}>{mode === 'NORMAL' ? 'Selected neighborhood' : 'Affected systems'}</option>
-        </select>
+          {mode === 'NORMAL' && <option value="path">Trace path</option>}
+        </select>}
       </div>
+      {scope === 'focus' && mode === 'NORMAL' && !reviewChanges &&
+        <label className="graph-depth">Hop depth<select value={depth} onChange={event => setDepth(Number(event.target.value))}>
+          {[1, 2, 3, 4, 5].map(hops => <option key={hops} value={hops}>{hops}</option>)}
+        </select></label>}
+      {scope === 'path' && <PathExplorer nodes={graphData?.nodes || []} source={pathSource} target={pathTarget}
+        onSource={setPathSource} onTarget={setPathTarget} path={path} />}
       {mode !== 'NORMAL' && <div className="analysis-state" role="status">
         <span>{mode === 'FAILURE_SIMULATION' ? 'Outage simulation' : 'Change analysis'} · {impactData?.rootComponent.name}</span><button onClick={onReset}>Exit analysis ×</button>
       </div>}
@@ -263,6 +301,7 @@ function GraphInner({
 
       <ReactFlow
         nodes={nodes}
+        nodesDraggable={!reviewChanges}
         edges={edges}
         nodeTypes={nodeTypes}
         onNodesChange={onNodesChange}
@@ -298,6 +337,10 @@ function GraphInner({
       </ReactFlow>
 
       </div>
+      {explanation && <div className="graph-explanation" role="status">
+        <strong>Why this component is affected</strong>
+        <span>{explanation.nodeNames.join(' → ')}</span>
+      </div>}
       <details className="map-legend"><summary>Map legend</summary><Legend mode={mode} /></details>
     </section>
   );

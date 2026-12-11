@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { ReactFlowProvider } from '@xyflow/react';
 
+import ChangeReview from './components/Reviews/ChangeReview';
 import Header from './components/Header/Header';
 import MetricCards from './components/Metrics/MetricCards';
 import SearchFilterBar from './components/Search/SearchFilterBar';
@@ -30,6 +31,12 @@ import {
 } from './services/api';
 
 export default function App() {
+  const [review, setReview] = useState(() => {
+    const params = new URLSearchParams(window.location.search);
+    const base = params.get('base');
+    const proposed = params.get('proposed');
+    return base && proposed ? { base, proposed } : null;
+  });
   const [mobilePanel, setMobilePanel] = useState('map');
   const selectionRequest = useRef(0);
   const [components, setComponents] = useState([]);
@@ -336,6 +343,7 @@ export default function App() {
   return (
     <div className="app-shell">
       <Header
+        onOpenReview={() => setReview({ base: "", proposed: "live" })}
         components={components}
         mode={mode}
         onReset={handleResetSimulation}
@@ -402,6 +410,8 @@ export default function App() {
 
         </aside>
       </main>
+
+      {review && <ChangeReview initial={review} onClose={() => setReview(null)} onApply={refreshEcosystem} />}
 
       <ValidationModal
         isOpen={isValidationOpen}

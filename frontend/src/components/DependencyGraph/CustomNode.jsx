@@ -84,7 +84,7 @@ function CustomNode({ data, selected }) {
   const isHighlighted = isSelected || selected;
 
   return (
-    <div className={`enterprise-node ${nodeStateClass} ${isHighlighted ? 'selected' : ''}`}>
+    <div data-change={data.change} className={`enterprise-node ${nodeStateClass} ${isHighlighted ? 'selected' : ''}`}>
       <Handle type="target" position={Position.Left} style={{ background: '#475569', width: 7, height: 7, border: 'none' }} />
       <Handle type="target" position={Position.Top} id="top" style={{ background: '#475569', width: 7, height: 7, border: 'none' }} />
 
@@ -104,6 +104,7 @@ function CustomNode({ data, selected }) {
         {name}
       </div>
 
+      {data.change && <span className="review-node-change">{data.change}</span>}
       {statusChip && (
         <div className="node-status-pill-container">
           {statusChip}

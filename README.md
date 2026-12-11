@@ -43,3 +43,21 @@ node backend/scripts/verify-sqlite-persistence.js
 ```
 
 Jest and the restart verification script use temporary SQLite databases. Coverage includes parsing, graph direction, cyclic traversal, impact analysis, Copilot operations, workspace access, and persistence across rebuilds.
+
+## Trace a dependency path
+
+Choose **Trace path** in the map scope, then select a provider and a consumer. The map isolates a shortest directed path. Expand the path to see the available declaration source for each hop. In **Selected neighborhood**, set the hop depth to expand the view.
+
+## Review architecture changes
+
+Open **Change review** in the header. Name and save the live topology as a snapshot, or choose a snapshot and start a what-if draft from it. Draft edits persist independently. Compare any two versions to see component and relationship changes, newly introduced cycles, and shortest paths to applications whose upstream exposure changed.
+
+Import one or more YAML files or a folder of manifests. The preview shows graph size and references inferred from other records. Each YAML document accepts a component record or an array of records. Backstage Component, API, and Resource YAML entities can also be imported. Optional `owner`, `repository`, `runbook`, and `tests` fields attach ownership and verification context. You can edit this information in a draft as well.
+
+**Markdown report** downloads the comparison. Save both versions as snapshots to copy a stable review link for people with workspace access and record comments or review decisions. Applying a proposal saves a recovery snapshot first. If the live graph differs from the baseline, compare against live before applying. To restore a previous version, compare live with that snapshot and apply it.
+
+The **Topology review** GitHub Actions check compares the PR merge base with the proposed manifests for changes under `backend/data`. Reviewers can read the job summary or download the complete Markdown artifact. For a local or CI comparison outside GitHub, run:
+
+```sh
+node backend/scripts/review-topology.js path/to/baseline path/to/proposed
+```

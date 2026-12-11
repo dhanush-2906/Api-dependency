@@ -2743,3 +2743,21 @@ button.overview-card:hover { background:var(--bg-surface-raised); border-color:#
 .account-panel .review-table { max-height:55vh }
 .saved-view-list { display:grid; gap:7px; list-style:none }
 .saved-view-list li { display:flex; justify-content:space-between; gap:8px }
+[data-change="policy"] { color:#e8bf91 }
+.modeled-outage, .multi-outage { display:grid; gap:6px; font-size:13px; margin:10px 0 }
+.modeled-outage ul { padding:5px 16px }
+.multi-outage summary, .modeled-outage summary { cursor:pointer }
+.multi-outage label { display:grid; gap:4px; margin:7px 0 }
+.multi-outage select { background:var(--bg-app); border:1px solid var(--border-default); padding:5px; border-radius:5px }
+.team-inbox-list { list-style:none; display:grid; gap:8px }
+.team-inbox-list li { display:flex; justify-content:space-between; gap:8px; align-items:center; padding:9px; border:1px solid var(--border-default); border-radius:8px }
+.team-inbox-list li[data-unread="true"] { border-color:#508269; background:#243a32 }
+.copilot-mode { padding:8px 12px; display:flex; gap:6px }
+.copilot-mode button[aria-pressed="true"] { background:#29473b; color:#c6f3d7 }
+.copilot-graph-builder { min-height:0; overflow:auto; padding:12px; display:grid; gap:12px; font-size:13px }
+.copilot-graph-builder .review-draft { font-size:13px }
+.copilot-graph-builder label { display:grid; gap:5px }
+.copilot-graph-builder textarea, .copilot-graph-builder input { font:inherit; padding:7px; border:1px solid var(--border-default); border-radius:6px; background:var(--bg-app); color:var(--text-primary); width:100% }
+.copilot-graph-builder ul { padding:5px 17px }
+.copilot-preview-map { height:260px; display:flex; border:1px solid var(--border-default); border-radius:7px; overflow:hidden }
+.copilot-preview-map .map-header { display:none }

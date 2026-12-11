@@ -12,6 +12,7 @@ import {
   Maximize2,
   Minimize2
 } from 'lucide-react';
+import GraphBuilder from './GraphBuilder';
 import AiMessageItem from './AiMessageItem';
 import { sendAiChat, executeAiMutation, getAiSuggestions } from '../../services/api';
 
@@ -37,8 +38,10 @@ export default function AiCopilotDrawer({
   mode,
   impactData,
   onSelectComponent,
-  onRefreshEcosystem
+  onRefreshEcosystem,
+  onGraphDraft
 }) {
+  const [buildingGraph, setBuildingGraph] = useState(false);
   const [messages, setMessages] = useState([INITIAL_GREETING]);
   const [inputValue, setInputValue] = useState('');
   const [suggestions, setSuggestions] = useState([]);
@@ -55,11 +58,11 @@ export default function AiCopilotDrawer({
   };
 
   useEffect(() => {
-    if (isOpen) {
+    if (isOpen && !buildingGraph) {
       scrollToBottom();
       inputRef.current?.focus();
     }
-  }, [messages, isOpen]);
+  }, [messages, isOpen, buildingGraph]);
 
   // Fetch contextual suggestions when drawer opens or selected component changes
   useEffect(() => {
@@ -244,6 +247,11 @@ export default function AiCopilotDrawer({
         </div>
       )}
 
+      {onGraphDraft && <div className="copilot-mode">
+        <button className="btn btn-secondary" aria-pressed={!buildingGraph} onClick={() => setBuildingGraph(false)}>Chat</button>
+        <button className="btn btn-secondary" aria-pressed={buildingGraph} onClick={() => setBuildingGraph(true)}>Build graph</button>
+      </div>}
+      {buildingGraph && onGraphDraft ? <GraphBuilder onDraft={onGraphDraft} /> : <>
       {/* Messages List Area */}
       <div className="ai-messages-container">
         {messages.map((msg, idx) => (
@@ -310,6 +318,7 @@ export default function AiCopilotDrawer({
           <span>Press <strong>Enter</strong> to send • <strong>Shift+Enter</strong> for newline • <strong>Ctrl+J</strong> to toggle</span>
         </div>
       </div>
+      </>}
     </aside>
   );
 }

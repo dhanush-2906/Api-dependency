@@ -15,6 +15,7 @@ export default function ChangeReview({ initial, onClose, onApply, canEdit }) {
   const [base, setBase] = useState(initial.base);
   const [proposed, setProposed] = useState(initial.proposed);
   const [name, setName] = useState('');
+  const [manifestType, setManifestType] = useState('architecture');
   const [files, setFiles] = useState([]);
   const [importOpen, setImportOpen] = useState(false);
   const [preview, setPreview] = useState(null);
@@ -93,11 +94,13 @@ export default function ChangeReview({ initial, onClose, onApply, canEdit }) {
   async function importFiles(save) {
     if (files.reduce((sum, file) => sum + file.size, 0) > 1500000) throw new Error('Choose a manifest set under 1.5 MB.');
     const entries = await Promise.all(files.map(async file => ({ name: file.webkitRelativePath || file.name, content: await file.text() })));
+    const path = manifestType === 'kubernetes' ? '/kubernetes' : '/imports';
     if (!save) {
-      setPreview(await reviewRequest('/imports', 'post', { files: entries }));
+      const data = await reviewRequest(path, 'post', { files: entries });
+      setPreview(manifestType === 'kubernetes' ? data : { graph: data });
       return;
     }
-    const saved = await reviewRequest('/imports', 'post', { files: entries, name });
+    const saved = await reviewRequest(path, 'post', { files: entries, name });
     await refreshVersions();
     setImportOpen(false);
     setPreview(null);
@@ -169,13 +172,17 @@ export default function ChangeReview({ initial, onClose, onApply, canEdit }) {
         <button className="btn btn-secondary" aria-expanded={importOpen} onClick={() => setImportOpen(!importOpen)}>Import YAML</button>
       </div>
       {importOpen && <div className="review-import">
+        <label>Manifest type<select value={manifestType} disabled={busy} onChange={event => {
+          setManifestType(event.target.value); setPreview(null);
+        }}><option value="architecture">Architecture or Backstage</option><option value="kubernetes">Kubernetes manifests</option></select></label>
         <div className="review-grid"><label>YAML files<input type="file" accept=".yaml,.yml" multiple onChange={event => { setFiles([...event.target.files]); setPreview(null); }} /></label>
           <label>Or choose a folder<input type="file" webkitdirectory="" onChange={event => {
             setFiles([...event.target.files].filter(file => /\.ya?ml$/i.test(file.name))); setPreview(null);
           }} /></label></div>
         {files.length > 0 && <p>{files.length} YAML files selected</p>}
-        {preview && <div className="review-import-preview"><p>{preview.nodes.length} components · {preview.edges.length} relationships</p>
-          <p>{preview.nodes.filter(node => node.metadata.inferred).length} inferred components</p></div>}
+        {preview && <div className="review-import-preview"><p>{preview.graph.nodes.length} components · {preview.graph.edges.length} relationships</p>
+          <p>{preview.graph.nodes.filter(node => node.metadata.inferred || node.metadata.kubernetes?.inferred).length} inferred components</p>
+          {preview.summary && <p>{preview.summary.unmatchedServices} unmatched Service selectors{preview.summary.skippedKinds.length > 0 && " · Skipped " + preview.summary.skippedKinds.join(", ")}</p>}</div>}
         <button className="btn btn-secondary" disabled={busy || !files.length} onClick={() => run(() => importFiles(false))}>Preview import</button>
         {canEdit && <button className="btn btn-secondary" disabled={busy || !preview || !name.trim()} onClick={() => run(() => importFiles(true))}>Save imported snapshot</button>}
       </div>}

@@ -78,16 +78,19 @@ function GraphInner({
     );
 
     if (mode === 'FAILURE_SIMULATION' && impactData) {
-      statusMap.set(impactData.rootComponent.id, 'FAILED_ROOT');
-      distanceMap.set(impactData.rootComponent.id, 0);
+      for (const root of impactData.rootComponents || [impactData.rootComponent]) {
+        statusMap.set(root.id, 'FAILED_ROOT');
+        distanceMap.set(root.id, 0);
+      }
+      for (const entry of impactData.protectedByFallback || []) statusMap.set(entry.component.id, 'FALLBACK_PROTECTED');
 
       impactData.directImpact.forEach(item => {
-        statusMap.set(item.component.id, 'DIRECT_IMPACT');
+        statusMap.set(item.component.id, item.status === 'DEGRADED' ? 'DEGRADED' : 'DIRECT_IMPACT');
         distanceMap.set(item.component.id, 1);
       });
 
       impactData.indirectImpact.forEach(item => {
-        statusMap.set(item.component.id, 'INDIRECT_IMPACT');
+        statusMap.set(item.component.id, item.status === 'DEGRADED' ? 'DEGRADED' : 'INDIRECT_IMPACT');
         distanceMap.set(item.component.id, item.distance);
       });
     } else if (mode === 'CHANGE_IMPACT_ANALYSIS' && impactData) {
@@ -167,10 +170,14 @@ function GraphInner({
 
       if (mode !== 'NORMAL') {
         const isImpactedSource = statusMap.has(e.source);
-        const isImpactedTarget = statusMap.has(e.target);
+        const isProtected = statusMap.get(e.target) === "FALLBACK_PROTECTED";
+        const isImpactedTarget = statusMap.has(e.target) && !isProtected;
         const isImpactEdge = isImpactedSource && isImpactedTarget;
 
-        if (isImpactEdge) {
+        if (isProtected && isImpactedSource) {
+          edgeColor = "#9be6be";
+          strokeWidth = 2;
+        } else if (isImpactEdge) {
           edgeColor = mode === 'FAILURE_SIMULATION' ? '#ef4444' : '#f59e0b';
           strokeWidth = 2.5;
           animated = true;
@@ -196,7 +203,7 @@ function GraphInner({
       if (e.observed && edgeColor === '#475767') edgeColor = '#75baf4';
 
       if (e.change) {
-        edgeColor = { added: '#9be6be', removed: '#f6a0a9', evidence: '#75baf4' }[e.change];
+        edgeColor = { added: '#9be6be', removed: '#f6a0a9', evidence: '#75baf4', policy: '#e8bf91' }[e.change];
         strokeWidth = 3;
       }
 
@@ -277,7 +284,7 @@ function GraphInner({
       {scope === 'path' && <PathExplorer nodes={graphData?.nodes || []} source={pathSource} target={pathTarget}
         onSource={setPathSource} onTarget={setPathTarget} path={path} />}
       {mode !== 'NORMAL' && <div className="analysis-state" role="status">
-        <span>{mode === 'FAILURE_SIMULATION' ? 'Outage simulation' : 'Change analysis'} · {impactData?.rootComponent.name}</span><button onClick={onReset}>Exit analysis ×</button>
+        <span>{mode === 'FAILURE_SIMULATION' ? 'Outage simulation' : 'Change analysis'} · {(impactData?.rootComponents || [impactData?.rootComponent]).map(root => root?.name).join(", ")}</span><button onClick={onReset}>Exit analysis ×</button>
       </div>}
       <div className="graph-canvas-container">
       <div className="graph-floating-toolbar">

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { ReactFlowProvider } from '@xyflow/react';
 
+import TeamInbox from './components/Accounts/TeamInbox';
 import SavedViews from './components/Accounts/SavedViews';
 import AccountPanel from './components/Accounts/AccountPanel';
 import ChangeReview from './components/Reviews/ChangeReview';
@@ -19,6 +20,7 @@ import AiCopilotDrawer from './components/Copilot/AiCopilotDrawer';
 import { ListTree, Network, SlidersHorizontal } from 'lucide-react';
 
 import {
+  accountRequest,
   getGraphData,
   getComponents,
   getComponentById,
@@ -33,6 +35,8 @@ import {
 } from './services/api';
 
 export default function App({ account, onAccountChange, onSignOut }) {
+  const [inbox, setInbox] = useState(null);
+  const [inboxOpen, setInboxOpen] = useState(false);
   const [savedViewsOpen, setSavedViewsOpen] = useState(false);
   const [mapSettings, setMapSettings] = useState(() => ({
     scope: window.innerWidth <= 600 ? 'focus' : 'all', depth: 1, source: '', target: ''
@@ -77,6 +81,18 @@ export default function App({ account, onAccountChange, onSignOut }) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [toast, setToast] = useState(null);
+
+  useEffect(() => {
+    if (!account.id) return;
+    let active = true;
+    const refresh = () => accountRequest('/notifications').then(data => {
+      if (active) setInbox(data);
+    }).catch(() => {});
+    refresh();
+    window.addEventListener('focus', refresh);
+    const timer = setInterval(refresh, 30000);
+    return () => { active = false; clearInterval(timer); window.removeEventListener('focus', refresh); };
+  }, [account.id, inboxOpen]);
 
   const showToast = (type, message) => setToast({ type, message });
   const dismissToast = () => setToast(null);
@@ -188,7 +204,7 @@ export default function App({ account, onAccountChange, onSignOut }) {
       const impact = await simulateFailure(id);
       setImpactData(impact);
       setMode('FAILURE_SIMULATION');
-      inspect(id);
+      inspect(Array.isArray(id) ? id[0] : id);
     } catch (err) {
       showToast('error', 'Outage simulation failed. Please retry.');
     } finally {
@@ -361,6 +377,8 @@ export default function App({ account, onAccountChange, onSignOut }) {
         validationReport={validationReport}
         onResetEcosystem={account.role === "admin" ? handleResetEcosystem : undefined}
         onOpenSavedViews={account.id ? () => setSavedViewsOpen(true) : undefined}
+        onOpenInbox={account.id ? () => setInboxOpen(true) : undefined}
+        unreadNotifications={inbox?.unread || 0}
         onOpenAccount={account.id ? () => setAccountOpen(true) : undefined}
         account={account}
         onOpenCopilot={() => setIsCopilotOpen(prev => !prev)}
@@ -413,6 +431,7 @@ export default function App({ account, onAccountChange, onSignOut }) {
           )}
           <ComponentDetailsPanel
             selectedDetails={selectedDetails}
+            components={components}
             onSimulateFailure={handleSimulateFailure}
             onAnalyzeChange={handleAnalyzeChange}
             onSelectComponent={inspect}
@@ -443,6 +462,9 @@ export default function App({ account, onAccountChange, onSignOut }) {
           setMobilePanel('map');
           setSavedViewsOpen(false);
         }} />}
+      {inboxOpen && <TeamInbox inbox={inbox} onUpdate={setInbox} onClose={() => setInboxOpen(false)}
+        onReview={selection => { setInboxOpen(false); setReview(selection); }}
+        owners={[...new Set(components.map(component => component.metadata?.ownership?.owner).filter(Boolean))].sort()} />}
       {accountOpen && <AccountPanel account={account} onClose={() => setAccountOpen(false)} onAccountChange={onAccountChange} onSignOut={onSignOut} />}
       {review && <ChangeReview canEdit={canEdit} initial={review} onClose={() => setReview(null)} onApply={refreshEcosystem} />}
 
@@ -496,6 +518,10 @@ export default function App({ account, onAccountChange, onSignOut }) {
         impactData={impactData}
         onSelectComponent={inspect}
         onRefreshEcosystem={refreshEcosystem}
+        onGraphDraft={canEdit ? draft => {
+          setIsCopilotOpen(false);
+          setReview({ base: draft.baseId, proposed: draft.id });
+        } : undefined}
       />
 
       <MutationToast toast={toast} onDismiss={dismissToast} />

@@ -35,6 +35,7 @@ async function backup(destination) {
       // Restoring a backup starts with new sessions and new setup links.
       copy.transaction(() => {
         copy.prepare('DELETE FROM workspace_sessions').run();
+        copy.prepare('DELETE FROM topology_proposals').run();
         copy.prepare('UPDATE workspace_users SET setup_hash = NULL, setup_expires = NULL').run();
       })();
       copy.pragma('journal_mode = DELETE');

@@ -1,5 +1,6 @@
 const express = require('express');
 const views = require('../accounts/views');
+const notifications = require('../accounts/notifications');
 const accounts = require('../accounts/store');
 const audit = require('../accounts/audit');
 const { checkOrigin, credentialsMatch, readSession, sessionCookie, requireRole, local, legacy } = require('../workspaceAccess');
@@ -112,6 +113,10 @@ function accountRoutes(password, production) {
   router.get('/views', requireSession, wrap(req => views.list(req.actor.id)));
   router.post('/views', requireSession, requireJSON, wrap(req => views.save(req.actor.id, req.body)));
   router.delete('/views/:id', requireSession, wrap(req => views.remove(req.actor.id, req.params.id)));
+  router.get('/notifications', requireSession, wrap(req => notifications.inbox(req.actor.id)));
+  router.post('/subscriptions', requireSession, requireJSON, wrap(req => notifications.subscribe(req.actor.id, req.body.team)));
+  router.delete('/subscriptions/:team', requireSession, wrap(req => notifications.unsubscribe(req.actor.id, req.params.team)));
+  router.post('/notifications/read', requireSession, requireJSON, wrap(req => notifications.markRead(req.actor.id, req.body.through)));
   router.get('/audit', requireSession, admin, wrap(req => {
     const before = req.query.before === undefined ? Number.MAX_SAFE_INTEGER : Number(req.query.before);
     accounts.ensure(Number.isSafeInteger(before) && before > 0, 'Invalid audit cursor.');

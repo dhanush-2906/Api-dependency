@@ -31,6 +31,13 @@ function ownership(value) {
   return result;
 }
 
+function relationshipPolicy(value) {
+  const requirement = value.requirement || 'required';
+  requireInput(['required', 'optional', 'fallback'].includes(requirement), 'Choose required, optional, or fallback.');
+  const fallbackGroup = requirement === 'fallback' ? text(value.fallbackGroup, 'Fallback group', 60) : undefined;
+  return { requirement, fallbackGroup };
+}
+
 function validateGraph(graph) {
   requireInput(graph.nodes.length <= 1000 && graph.edges.length <= 10000,
     'A review supports up to 1,000 components and 10,000 relationships.');
@@ -118,16 +125,19 @@ function editDraft(graph, edit) {
       edges = edges.filter(edge => edge.source !== component.id && edge.target !== component.id);
       break;
     case 'addRelationship':
-    case 'removeRelationship': {
+    case 'removeRelationship':
+    case 'editRelationship': {
       const { source, target } = edit;
       requireInput(nodes.has(source) && nodes.has(target), 'Choose a provider and consumer.');
       const match = edges.find(edge => edge.source === source && edge.target === target);
       if (edit.operation === 'addRelationship') {
         requireInput(source !== target && !match, 'Choose two different components without an existing relationship in this direction.');
-        edges = [...edges, { id: edgeKey(edit), source, target, declaredIn: ['What-if draft'] }];
+        edges = [...edges, { id: edgeKey(edit), source, target, declaredIn: ['What-if draft'], ...relationshipPolicy(edit) }];
       } else {
         requireInput(match, 'That relationship is already absent.');
-        edges = edges.filter(edge => edge !== match);
+        edges = edit.operation === 'editRelationship'
+          ? edges.map(edge => edge === match ? { ...edge, ...relationshipPolicy(edit) } : edge)
+          : edges.filter(edge => edge !== match);
       }
       break;
     }
@@ -137,4 +147,4 @@ function editDraft(graph, edit) {
   return validateGraph({ nodes: [...nodes.values()], edges });
 }
 
-module.exports = { edgeKey, requireInput, text, types, importManifests, editDraft, validateGraph };
+module.exports = { edgeKey, requireInput, text, types, importManifests, editDraft, validateGraph, relationshipPolicy };

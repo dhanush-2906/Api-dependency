@@ -1,3 +1,4 @@
+const { simulateTopologyFailure } = require('../graph/failureModel');
 const datasetService = require('./dataset.service');
 const { traverseDownstream } = require('../graph/traversal');
 const { generateImpactPaths } = require('../graph/pathFinder');
@@ -9,51 +10,64 @@ class ImpactService {
    * Traverses DOWNSTREAM to identify all directly and indirectly affected systems.
    */
   simulateFailure(componentId) {
+    return this.simulateFailures([componentId]);
+  }
+
+  simulateFailures(ids) {
     const graph = datasetService.getGraph();
-    const component = graph.getComponent(componentId);
-    if (!component) {
-      throw new Error(`Component with ID '${componentId}' not found.`);
+    const rootIds = [...new Set(ids)];
+    if (!rootIds.length || rootIds.length > 20 || rootIds.some(id => typeof id !== 'string')) {
+      throw Object.assign(new Error('Choose 1–20 outage components.'), { status: 400 });
     }
-
-    const traversal = traverseDownstream(graph, componentId);
-    const paths = generateImpactPaths(graph, componentId);
-
-    const affectedApplications = traversal.all
-      .filter(item => item.component.type === ComponentType.APPLICATION)
-      .map(item => item.component);
-
-    const affectedServices = traversal.all
-      .filter(item => item.component.type === ComponentType.SERVICE)
-      .map(item => item.component);
-
-    const affectedDatabases = traversal.all
-      .filter(item => item.component.type === ComponentType.DATABASE)
-      .map(item => item.component);
-
-    const affectedExternal = traversal.all
-      .filter(item => item.component.type === ComponentType.EXTERNAL)
-      .map(item => item.component);
-
-    const totalNodes = graph.getAllComponents().length;
-    const blastRadiusPercent = totalNodes > 1 ? Math.round((traversal.totalCount / (totalNodes - 1)) * 100) : 0;
-
+    const rootComponents = rootIds.map(id => {
+      const component = graph.getComponent(id);
+      if (!component) throw Object.assign(new Error(`Component with ID '${id}' not found.`), { status: 404 });
+      return component.toJSON();
+    });
+    const { unavailable, degraded, protectedByFallback } = simulateTopologyFailure(graph, rootIds);
+    const reasons = new Map([...unavailable, ...degraded]);
+    const roots = new Set(rootIds);
+    const affected = [...reasons].filter(([id]) => !roots.has(id));
+    const allImpacted = affected.map(([id, reason]) => ({
+      component: graph.getComponent(id).toJSON(),
+      distance: reason.distance,
+      status: unavailable.has(id) ? 'UNAVAILABLE' : 'DEGRADED'
+    }));
+    const directImpact = allImpacted.filter(item => item.distance === 1);
+    const indirectImpact = allImpacted.filter(item => item.distance > 1);
+    const ofType = type => allImpacted.filter(item => item.component.type === type).map(item => item.component);
+    const impactPaths = affected.map(([targetId, reason]) => {
+      const nodeIds = [];
+      for (let id = targetId; id !== null; id = reasons.get(id).parent) nodeIds.unshift(id);
+      const nodeNames = nodeIds.map(id => graph.getComponent(id).name);
+      return { targetId, nodeIds, nodeNames, length: reason.distance, pathString: nodeNames.join(' → '),
+        requirement: reason.requirement, fallbackGroup: reason.group,
+        unavailableProviders: reason.providers?.map(id => graph.getComponent(id).name) };
+    });
+    const affectedApplications = ofType(ComponentType.APPLICATION);
+    const otherNodes = graph.getAllComponents().length - rootIds.length;
     return {
       mode: 'FAILURE_SIMULATION',
-      rootComponent: component.toJSON(),
-      directImpact: traversal.direct,
-      indirectImpact: traversal.indirect,
-      allImpacted: traversal.all,
+      rootComponent: rootComponents[0],
+      rootComponents,
+      directImpact,
+      indirectImpact,
+      allImpacted,
       affectedApplications,
-      affectedServices,
-      affectedDatabases,
-      affectedExternal,
-      impactPaths: paths,
+      affectedServices: ofType(ComponentType.SERVICE),
+      affectedDatabases: ofType(ComponentType.DATABASE),
+      affectedExternal: ofType(ComponentType.EXTERNAL),
+      protectedByFallback: protectedByFallback.map(item => ({
+        component: graph.getComponent(item.target).toJSON(), group: item.group,
+        lost: item.lost.map(id => graph.getComponent(id).name),
+        available: item.available.map(id => graph.getComponent(id).name)
+      })),
+      impactPaths,
       metrics: {
-        directCount: traversal.direct.length,
-        indirectCount: traversal.indirect.length,
-        totalAffected: traversal.totalCount,
+        directCount: directImpact.length, indirectCount: indirectImpact.length, totalAffected: allImpacted.length,
+        unavailableCount: unavailable.size - rootIds.length, degradedCount: degraded.size,
         affectedApplicationsCount: affectedApplications.length,
-        blastRadiusPercent
+        blastRadiusPercent: otherNodes > 0 ? Math.round((allImpacted.length / otherNodes) * 100) : 0
       }
     };
   }

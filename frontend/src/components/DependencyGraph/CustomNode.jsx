@@ -56,6 +56,8 @@ function CustomNode({ data, selected }) {
         Indirect · Hop {distance}
       </span>
     );
+  } else if (status === 'FALLBACK_PROTECTED' || status === 'DEGRADED') {
+    statusChip = <span className="node-status-chip">{status === 'DEGRADED' ? 'Degraded' : 'Fallback available'}</span>;
   } else if (status === 'UNAFFECTED') {
     nodeStateClass = 'unaffected-dimmed';
   } else if (status === 'UNCONNECTED_DIMMED') {

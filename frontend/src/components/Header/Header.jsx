@@ -1,7 +1,7 @@
 import React from 'react';
-import { Activity, Command, Database, GitCompareArrows, ListChecks, RotateCcw, Sparkles, UserCircle } from 'lucide-react';
+import { Activity, Bell, Command, Database, GitCompareArrows, ListChecks, RotateCcw, Sparkles, UserCircle } from 'lucide-react';
 
-export default function Header({ onOpenSavedViews, onOpenAccount, account, onOpenReview, onOpenValidation, onOpenPalette, onResetEcosystem, onOpenCopilot, isCopilotOpen, validationReport, onRunScenario, components }) {
+export default function Header({ onOpenInbox, unreadNotifications, onOpenSavedViews, onOpenAccount, account, onOpenReview, onOpenValidation, onOpenPalette, onResetEcosystem, onOpenCopilot, isCopilotOpen, validationReport, onRunScenario, components }) {
   const scenarios = [
     ['auth-service', 'FAILURE', 'Auth outage'],
     ['inventory-service', 'CHANGE', 'Inventory change'],
@@ -27,6 +27,7 @@ export default function Header({ onOpenSavedViews, onOpenAccount, account, onOpe
           </div>
         </details>
         <button className="copilot-action" aria-expanded={isCopilotOpen} onClick={onOpenCopilot}><Sparkles size={15} /> Copilot</button>
+        {onOpenInbox && <button onClick={onOpenInbox} aria-label={'Team notifications' + (unreadNotifications ? ', ' + unreadNotifications + ' unread' : '')}><Bell size={16} />{unreadNotifications > 0 && <span>{unreadNotifications}</span>}</button>}
         {onOpenAccount && <button onClick={onOpenAccount}><UserCircle size={16} />{account.username}</button>}
       </nav>
     </header>

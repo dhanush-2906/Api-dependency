@@ -1,6 +1,6 @@
 const datasetService = require('./dataset.service');
 const { ComponentType } = require('../models/ComponentType');
-const { traverseDownstream } = require('../graph/traversal');
+const { simulateTopologyFailure, prepareFailureModel } = require('../graph/failureModel');
 
 class MetricsService {
   getMetrics() {
@@ -32,6 +32,7 @@ class MetricsService {
     let maxBlastRadius = -1;
 
     const componentScores = [];
+    const model = prepareFailureModel(graph);
 
     for (const comp of components) {
       const directDownstream = graph.forwardAdjacency.get(comp.id)?.size || 0;
@@ -39,8 +40,9 @@ class MetricsService {
       const totalDegree = directDownstream + directUpstream;
 
       // Traversal for transitive downstream reachability
-      const traversal = traverseDownstream(graph, comp.id);
-      const downstreamCount = traversal.totalCount;
+      const simulation = simulateTopologyFailure(graph, [comp.id], model);
+      const unavailableCount = simulation.unavailable.size - 1;
+      const downstreamCount = unavailableCount + simulation.degraded.size;
 
       const scoreItem = {
         id: comp.id,
@@ -49,7 +51,7 @@ class MetricsService {
         directDownstreamCount: directDownstream,
         directUpstreamCount: directUpstream,
         totalConnectivity: totalDegree,
-        criticalityScore: downstreamCount,
+        criticalityScore: unavailableCount,
         blastRadiusCount: downstreamCount
       };
       componentScores.push(scoreItem);
@@ -68,14 +70,14 @@ class MetricsService {
       }
 
       // Critical Service Candidate (service with highest downstream reachability)
-      if (comp.type === ComponentType.SERVICE && downstreamCount > maxDownstreamServices) {
-        maxDownstreamServices = downstreamCount;
+      if (comp.type === ComponentType.SERVICE && unavailableCount > maxDownstreamServices) {
+        maxDownstreamServices = unavailableCount;
         criticalServiceCandidate = {
           id: comp.id,
           name: comp.name,
           type: comp.type,
-          criticalityScore: downstreamCount,
-          reachableDownstreamCount: downstreamCount
+          criticalityScore: unavailableCount,
+          reachableDownstreamCount: unavailableCount
         };
       }
 
@@ -101,7 +103,7 @@ class MetricsService {
       mostConnectedService,
       criticalServiceCandidate,
       largestBlastRadiusCandidate,
-      suggestedCriticalityFormula: 'Transitive downstream reachable components (Provider -> Consumer)',
+      suggestedCriticalityFormula: 'Unavailable components in a modeled single-component outage',
       componentScores
     };
   }

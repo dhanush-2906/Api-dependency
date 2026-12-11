@@ -2,6 +2,7 @@ const { randomUUID } = require('node:crypto');
 const { getDatabase } = require('../database/sqlite');
 const dataset = require('../services/dataset.service');
 const { revision } = require('./compare');
+const { recipients, notifyApplied } = require('../accounts/notifications');
 const { editDraft, requireInput, text } = require('./topology');
 
 const fields = 'id, name, kind, base_id AS baseId, created_at AS createdAt';
@@ -55,7 +56,7 @@ function update(id, expected, edit) {
   })();
 }
 
-function apply(id, expectedLive, expectedVersion) {
+function apply(id, expectedLive, expectedVersion, actor) {
   return getDatabase().transaction(() => {
     const candidate = read(id);
     if (candidate.kind === 'live') throw Object.assign(new Error('Choose a saved topology.'), { status: 400 });
@@ -63,6 +64,11 @@ function apply(id, expectedLive, expectedVersion) {
     requireRevision(live.revision, expectedLive);
     requireRevision(candidate.revision, expectedVersion);
     const previous = save('Before applying ' + candidate.name.slice(0, 104), 'snapshot', live.graph);
+    const subscribers = actor && live.revision !== candidate.revision ? recipients(live.graph, candidate.graph) : new Map();
+    if (subscribers.size) {
+      const applied = candidate.kind === 'snapshot' ? candidate : save(candidate.name, 'snapshot', candidate.graph);
+      notifyApplied(subscribers, previous, applied, actor);
+    }
     dataset.replaceTopology(candidate.graph);
     return { previousId: previous.id, appliedId: id };
   })();

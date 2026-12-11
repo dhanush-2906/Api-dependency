@@ -10,6 +10,7 @@ export default function EdgeEvidence({ edge, source, target, onClose }) {
     <div><strong>{source} → {target}</strong><span>{evidenceLabel(edge)}</span></div>
     <button type="button" className="btn btn-secondary" onClick={onClose}>Close evidence</button>
     {!edge.observedOnly && <p>Source · {edge.declaredIn?.filter(Boolean).join(', ') || 'Workspace'}</p>}
+    <p>Dependency · {edge.requirement || "required"}{edge.fallbackGroup && " · " + edge.fallbackGroup}{edge.relationshipKind && " · " + edge.relationshipKind}</p>
     {observed && <>
       <p>{observed.count} matched {observed.count === 1 ? 'call' : 'calls'} · {observed.errors} with an error span
         {observed.averageServerMs !== null && ' · ' + observed.averageServerMs + ' ms mean server duration'}</p>

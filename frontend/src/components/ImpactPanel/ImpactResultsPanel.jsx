@@ -61,7 +61,7 @@ export default function ImpactResultsPanel({
           </div>
         </div>
         <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
-          {isFailure ? 'Failed Root' : 'Modified Source'}: <strong style={{ color: 'var(--text-primary)' }}>{rootComponent.name}</strong>
+          {isFailure ? 'Failed Root' : 'Modified Source'}: <strong style={{ color: 'var(--text-primary)' }}>{(impactData.rootComponents || [rootComponent]).map(root => root.name).join(", ")}</strong>
         </div>
 
         {isFailure && (
@@ -100,6 +100,22 @@ export default function ImpactResultsPanel({
           </div>
         </div>
       </div>
+
+      {isFailure && <div className="modeled-outage">
+        <p>{metrics.unavailableCount} unavailable · {metrics.degradedCount} degraded</p>
+        {impactData.protectedByFallback?.length > 0 && <details>
+          <summary>Fallbacks still available ({impactData.protectedByFallback.length})</summary>
+          <ul>{impactData.protectedByFallback.map(item => <li key={item.component.id + item.group}>
+            <strong>{item.component.name}</strong> · {item.available.join(', ')} still available in {item.group}
+          </li>)}</ul>
+        </details>}
+        {impactPaths?.some(path => path.fallbackGroup) && <details>
+          <summary>Exhausted fallback groups</summary>
+          <ul>{impactPaths.filter(path => path.fallbackGroup).map(path => <li key={path.targetId}>
+            {path.nodeNames.at(-1)} · {path.fallbackGroup} · {path.unavailableProviders.join(', ')} unavailable
+          </li>)}</ul>
+        </details>}
+      </div>}
 
       {/* Affected Client Applications with "Why?" Explanation */}
       {affectedApplications && affectedApplications.length > 0 && (

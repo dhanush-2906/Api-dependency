@@ -7,6 +7,7 @@ const { compareContracts } = require('../reviews/contracts');
 const { contractMarkdown, testCheck } = require('../reviews/contractReport');
 const { importTelemetry, annotateConsumers } = require('../reviews/telemetry');
 
+const { importKubernetes } = require('../reviews/kubernetes');
 const { investigate } = require('../reviews/investigation');
 
 const audit = require('../accounts/audit');
@@ -41,6 +42,14 @@ router.post('/imports', ifSaving, route(req => {
   if (req.body.name !== undefined) return audit.change(req.actor, 'snapshot.imported', req.body.name, () => versions.save(req.body.name, 'snapshot', graph));
   return graph;
 }));
+router.post('/kubernetes', ifSaving, route(req => {
+  const result = importKubernetes(req.body.files);
+  if (req.body.name !== undefined) {
+    return audit.change(req.actor, 'snapshot.kubernetes.imported', req.body.name, () =>
+      versions.save(req.body.name, 'snapshot', result.graph));
+  }
+  return result;
+}));
 router.post('/contracts', route(req => {
   const { baseline, proposed, topologyId, providerId } = req.body;
   const report = compareContracts(baseline, proposed);
@@ -66,7 +75,7 @@ router.post('/investigate', route(req => {
 }));
 router.post('/apply/:id', editor, route(req =>
   audit.change(req.actor, 'topology.applied', req.params.id,
-    () => versions.apply(req.params.id, req.body.liveRevision, req.body.versionRevision))));
+    () => versions.apply(req.params.id, req.body.liveRevision, req.body.versionRevision, req.actor))));
 router.post('/notes', editor, route(req =>
   audit.change(req.actor, 'review.decision.recorded', req.body.proposed,
     () => versions.addNote(req.body.base, req.body.proposed, req.body.decision, req.body.note, req.actor.username))));

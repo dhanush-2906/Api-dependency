@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { ArrowDownRight, ArrowUpLeft, ArrowRight, Edit3, GitPullRequest, Layers, ShieldAlert, Trash2 } from 'lucide-react';
 
-export default function ComponentDetailsPanel({ selectedDetails, onSimulateFailure, onAnalyzeChange, onSelectComponent, onEditComponent, onDeleteComponent, loadingImpact }) {
+export default function ComponentDetailsPanel({ selectedDetails, components, onSimulateFailure, onAnalyzeChange, onSelectComponent, onEditComponent, onDeleteComponent, loadingImpact }) {
+  const [extraOutage, setExtraOutage] = useState([]);
   if (!selectedDetails) return <div className="inspector-section"><h2 className="panel-heading">Component inspector</h2><p>Select a component to see its dependencies.</p></div>;
   const { component, directDownstream, directUpstream, totalDownstreamCount, totalUpstreamCount } = selectedDetails;
 
@@ -24,6 +25,15 @@ export default function ComponentDetailsPanel({ selectedDetails, onSimulateFailu
       </div>
       <button className="inspect-action primary" disabled={loadingImpact} onClick={() => onSimulateFailure(component.id)}><ShieldAlert size={17}/>Simulate outage<ArrowRight size={15}/></button>
       <button className="inspect-action" disabled={loadingImpact} onClick={() => onAnalyzeChange(component.id)}><GitPullRequest size={17}/>Analyze change impact<ArrowRight size={15}/></button>
+      {components?.length > 1 && <details className="multi-outage">
+        <summary>Simulate simultaneous outages</summary>
+        <label>Additional components<select multiple value={extraOutage.filter(id => id !== component.id)}
+          onChange={event => setExtraOutage([...event.target.selectedOptions].map(option => option.value))}>
+          {components.filter(item => item.id !== component.id).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+        </select></label>
+        <button className="btn btn-secondary" disabled={loadingImpact || !extraOutage.some(id => id !== component.id)} onClick={() =>
+          onSimulateFailure([...new Set([component.id, ...extraOutage])])}>Run combined outage</button>
+      </details>}
       {loadingImpact && <p role="status">Tracing dependencies…</p>}
       {[[directUpstream, 'Direct providers'], [directDownstream, 'Direct consumers']].map(([neighbors, label]) =>
         <section className="neighbor-section" key={label}><h3>{label}<span>{neighbors.length}</span></h3>

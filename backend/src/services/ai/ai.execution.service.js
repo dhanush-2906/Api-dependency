@@ -59,41 +59,22 @@ class AiExecutionService {
           resolvedComponents.push(res.match);
         }
 
-        // Run deterministic failure simulation on each resolved component
-        const results = resolvedComponents.map(comp => impactService.simulateFailure(comp.id));
-
-        // If multi-component failure, compute combined blast radius
-        const allImpactedIds = new Set();
-        const combinedAffectedApps = new Map();
-        const combinedAffectedServices = new Map();
-
-        results.forEach(res => {
-          res.allImpacted.forEach(item => allImpactedIds.add(item.component.id));
-          res.affectedApplications.forEach(app => combinedAffectedApps.set(app.id, app));
-          res.affectedServices.forEach(srv => combinedAffectedServices.set(srv.id, srv));
-        });
-
-        const roots = new Set(resolvedComponents.map(component => component.id));
-        for (const id of roots) {
-          allImpactedIds.delete(id);
-          combinedAffectedApps.delete(id);
-          combinedAffectedServices.delete(id);
-        }
-        const totalNodes = graph.getAllComponents().length;
-        const blastPercent = totalNodes > roots.size ? Math.round((allImpactedIds.size / (totalNodes - roots.size)) * 100) : 0;
+        const ids = [...new Set(resolvedComponents.map(component => component.id))];
+        const results = ids.map(id => impactService.simulateFailure(id));
+        const combined = results.length === 1 ? results[0] : impactService.simulateFailures(ids);
 
         return {
           type: 'READ',
           operation: INTENTS.ANALYZE_FAILURE,
           data: {
-            simulatedComponents: resolvedComponents.map(c => c.toJSON()),
-            isMultiFailure: resolvedComponents.length > 1,
+            simulatedComponents: combined.rootComponents,
+            isMultiFailure: ids.length > 1,
             singleResult: results.length === 1 ? results[0] : null,
             combined: {
-              totalAffected: allImpactedIds.size,
-              affectedApplications: Array.from(combinedAffectedApps.values()),
-              affectedServices: Array.from(combinedAffectedServices.values()),
-              blastRadiusPercent: blastPercent,
+              totalAffected: combined.metrics.totalAffected,
+              affectedApplications: combined.affectedApplications,
+              affectedServices: combined.affectedServices,
+              blastRadiusPercent: combined.metrics.blastRadiusPercent,
               results
             }
           }

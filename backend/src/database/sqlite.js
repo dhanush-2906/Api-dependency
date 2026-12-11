@@ -84,6 +84,27 @@ function initDatabase(dbPath = config.sqliteDbPath) {
       UNIQUE(user_id, name)
     );
 
+    CREATE TABLE IF NOT EXISTS team_subscriptions (
+      user_id TEXT NOT NULL REFERENCES workspace_users(id) ON DELETE CASCADE,
+      team_key TEXT NOT NULL,
+      team_label TEXT NOT NULL,
+      PRIMARY KEY (user_id, team_key)
+    );
+
+    CREATE TABLE IF NOT EXISTS workspace_notifications (
+      id INTEGER PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES workspace_users(id) ON DELETE CASCADE,
+      teams TEXT NOT NULL,
+      base_id TEXT NOT NULL REFERENCES topology_versions(id),
+      proposed_id TEXT NOT NULL REFERENCES topology_versions(id),
+      title TEXT NOT NULL,
+      actor TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      read_at TEXT
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_workspace_notifications ON workspace_notifications(user_id, id DESC);
+
     CREATE TABLE IF NOT EXISTS workspace_audit (
       id INTEGER PRIMARY KEY,
       actor TEXT NOT NULL,
@@ -91,6 +112,13 @@ function initDatabase(dbPath = config.sqliteDbPath) {
       action TEXT NOT NULL,
       subject TEXT,
       created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS topology_proposals (
+      id TEXT PRIMARY KEY,
+      actor_id TEXT,
+      graph TEXT NOT NULL,
+      expires_at INTEGER NOT NULL
     );
 
     CREATE TABLE IF NOT EXISTS topology_versions (

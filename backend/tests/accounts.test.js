@@ -37,6 +37,7 @@ test('migration, roles, attribution, stale edits and session revocation work thr
   await viewer.post('/api/components').send({ name: 'Prohibited' }).expect(403);
   await viewer.patch('/api/reviews/drafts/none').send({}).expect(403);
   await viewer.post('/api/ai/execute').send({}).expect(403);
+  await viewer.post('/api/ai/graph/preview').send({ description: 'Shop calls Catalog.' }).expect(403);
   await viewer.get(base + '/audit').expect(403);
 
   const writer = await invite(administrator, 'writer', 'editor');
@@ -96,4 +97,26 @@ test('saved views belong to the account that created them, including viewers', a
   await admin.delete(base + '/views/' + view.id).expect(404);
   expect((await reader.get(base + '/views')).body.data).toHaveLength(1);
   await reader.delete(base + '/views/' + view.id).expect(200);
+});
+
+test('team notifications follow applied ownership changes and stay private to subscribers', async () => {
+  const admin = request.agent(app);
+  const reader = request.agent(app);
+  await admin.post(base + '/login').send({ username: 'stef-admin', password: adminPassword }).expect(200);
+  const invited = await invite(admin, 'subscriber', 'viewer');
+  await activate(reader, invited.code);
+  await reader.post(base + '/subscriptions').send({ team: 'commerce' }).expect(200);
+  const initial = (await admin.get('/api/reviews/versions/live')).body.data;
+  const version = (await admin.post('/api/reviews/imports').send({
+    name: 'Checkout rollout', files: [{ name: 'shop.yaml', content: 'service: Checkout\ntype: APPLICATION\nowner: Commerce' }]
+  }).expect(200)).body.data;
+  expect((await reader.get(base + '/notifications')).body.data.unread).toBe(0);
+  await admin.post('/api/reviews/apply/' + version.id).send({ liveRevision: 'outdated', versionRevision: version.revision }).expect(409);
+  expect((await reader.get(base + '/notifications')).body.data.unread).toBe(0);
+  await admin.post('/api/reviews/apply/' + version.id).send({ liveRevision: initial.revision, versionRevision: version.revision }).expect(200);
+  const inbox = (await reader.get(base + '/notifications')).body.data;
+  expect(inbox.items).toEqual([expect.objectContaining({ proposed: version.id, teams: ['Commerce'], actor: 'stef-admin' })]);
+  expect((await admin.get(base + '/notifications')).body.data.items).toEqual([]);
+  const after = (await reader.post(base + '/notifications/read').send({ through: inbox.items[0].id }).expect(200)).body.data;
+  expect(after.unread).toBe(0);
 });

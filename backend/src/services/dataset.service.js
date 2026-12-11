@@ -124,6 +124,9 @@ class DatasetService {
         if (original) {
           edge.declaredIn = original.declaredIn || edge.declaredIn;
           edge.origins = original.origins || edge.origins;
+          if (original.requirement) edge.requirement = original.requirement;
+          if (original.fallbackGroup) edge.fallbackGroup = original.fallbackGroup;
+          if (original.relationshipKind) edge.relationshipKind = original.relationshipKind;
           if (original.observed) {
             edge.observed = original.observed;
             edge.observedOnly = original.observedOnly;
@@ -141,6 +144,7 @@ class DatasetService {
       type: node.type,
       ownership: node.metadata?.ownership,
       observedService: node.metadata?.observedService,
+      kubernetes: node.metadata?.kubernetes,
       filename: node.sourceFile,
       dependencies: [],
       consumers: []

@@ -110,3 +110,25 @@ Open **Change review → Telemetry** and select a baseline topology and one or m
 The preview separates observed-only links, corroborated manifest links, and manifest links without a match in the sample. Save a trace snapshot to compare the overlay before applying it. Only aggregated relationship evidence is saved, including call counts, error counts, sample times, and HTTP route templates when available. Evidence imported for a relationship describes that sample. A later import replaces evidence for matched relationships and retains older evidence for other links.
 
 Select an edge to inspect its provenance and observed HTTP operations. Dashed edges on the live map represent observed-only relationships. In **Change review → Incidents**, select one or more affected components and a topology version to rank common upstream providers and see the paths and trace signals behind the ranking.
+
+### Dependency criticality and fallback modeling
+
+In a what-if draft, choose **Edit dependency policy** to mark a relationship as required, optional, or part of a fallback group. Providers in the same fallback group for one consumer can substitute for each other. A required provider outage makes the consumer unavailable. An optional provider outage degrades it. A fallback group makes the consumer unavailable when all its providers fail. Existing relationships default to required.
+
+Use **Simulate simultaneous outages** in the component inspector to test multiple failures against the same model. The results show unavailable components, degraded components, and available or exhausted fallback groups. Criticality counts unavailable downstream components. Blast radius counts unavailable and degraded components. Change analysis still shows reachable downstream components for review and testing.
+
+### Kubernetes topology
+
+Choose **Kubernetes manifests** under **Change review → Import YAML**. Upload rendered manifests or a folder containing them. The importer maps Services to workloads using selectors in the same namespace, connects Ingress resources to their backend Services, and records explicit workload references to ConfigMaps, Secrets, and persistent storage. To declare a service-to-service dependency, add a `dependency-intelligence.io/depends-on` annotation with comma-separated Service names or `namespace/service` references. Use `dependency-intelligence.io/owner` to set a team explicitly.
+
+Preview and save the result as a snapshot for comparison. The import records secret references by name and excludes secret contents, environment variable values, and raw manifests. Links derived from declarations describe the manifests. Import OTLP traces for runtime call evidence.
+
+### Team notifications
+
+Signed-in users can follow owning teams from the bell menu. Applying a topology change creates an in-app notification for subscribers of affected teams, with links to the before and applied snapshots. Ownership names are matched case-insensitively. A draft or import preview does not notify subscribers.
+
+### Build a graph from a description
+
+Open **Copilot → Build graph**. Describe the named services, applications, databases, and how they interact. For example, “Storefront is an application. Storefront calls Catalog API. Catalog API uses Primary DB or Replica DB.”
+
+Preview the proposed graph and review any questions. **Save and review draft** opens a comparison against the live workspace. You can edit the draft before applying it. A configured Hugging Face model can interpret free-form descriptions. Local extraction handles explicit sentences if the model is unavailable. The original paragraph is used for extraction. The persisted draft contains the resulting components and relationships.

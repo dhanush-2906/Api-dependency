@@ -45,7 +45,9 @@ export const getValidationReport = async () => {
 };
 
 export const simulateFailure = async (componentId) => {
-  const res = await client.get(`/impact/failure/${componentId}`);
+  const res = Array.isArray(componentId)
+    ? await client.post('/impact/failure', { componentIds: componentId })
+    : await client.get(`/impact/failure/${componentId}`);
   return res.data.data;
 };
 
@@ -120,3 +122,8 @@ client.interceptors.response.use(response => response, error => {
   }
   return Promise.reject(error);
 });
+
+export async function copilotGraphRequest(path, data) {
+  const response = await client.post('/ai/graph/' + path, data);
+  return response.data.data;
+}

@@ -1,15 +1,17 @@
 const { createHash } = require('node:crypto');
+const { simulateTopologyFailure, prepareFailureModel } = require('../graph/failureModel');
 const { edgeKey } = require('./topology');
 
 const index = (items, key) => new Map(items.map(item => [key(item), item]));
 const ownership = node => node.metadata?.ownership || {};
 const details = node => [node.name, node.type, ...['owner', 'repository', 'runbook', 'tests'].map(key => ownership(node)[key] ?? '')];
 
-const evidence = edge => JSON.stringify([Boolean(edge.observedOnly), edge.observed ?? null]);
+const policy = edge => JSON.stringify([edge.requirement || "required", edge.fallbackGroup || null]);
+const evidence = edge => JSON.stringify([Boolean(edge.observedOnly), edge.observed ?? null, edge.relationshipKind || null]);
 
 function revision(graph) {
   const nodes = graph.nodes.map(node => [node.id, ...details(node)]).sort();
-  const edges = graph.edges.map(edge => [edgeKey(edge), evidence(edge)]).sort(([left], [right]) => left.localeCompare(right));
+  const edges = graph.edges.map(edge => [edgeKey(edge), evidence(edge), policy(edge)]).sort(([left], [right]) => left.localeCompare(right));
   return createHash('sha256').update(JSON.stringify([nodes, edges])).digest('hex');
 }
 
@@ -67,11 +69,17 @@ function exposure(before, after, changedEdges) {
   });
 }
 
-function blastRadiusChanges(base, proposed, beforeLinks, afterLinks) {
+function blastRadiusChanges(base, proposed) {
   const nodes = index([...base.nodes, ...proposed.nodes], node => node.id);
+  const beforeModel = prepareFailureModel(base);
+  const afterModel = prepareFailureModel(proposed);
+  const count = (graph, model, id) => {
+    const result = simulateTopologyFailure(graph, [id], model);
+    return result.unavailable.size - 1 + result.degraded.size;
+  };
   return [...nodes.values()].flatMap(node => {
-    const before = Math.max(0, walk(beforeLinks, node.id).size - 1);
-    const after = Math.max(0, walk(afterLinks, node.id).size - 1);
+    const before = count(base, beforeModel, node.id);
+    const after = count(proposed, afterModel, node.id);
     return before === after ? [] : [{ node, before, after }];
   }).sort((a, b) => Math.abs(b.after - b.before) - Math.abs(a.after - a.before));
 }
@@ -104,11 +112,14 @@ function compareGraphs(base, proposed) {
   });
   const addedEdges = proposed.edges.filter(edge => !baselineEdges.has(edgeKey(edge)));
   const removedEdges = base.edges.filter(edge => !proposedEdges.has(edgeKey(edge)));
+  const changedPolicies = proposed.edges.flatMap(edge => {
+    const prior = baselineEdges.get(edgeKey(edge));
+    return prior && policy(prior) !== policy(edge) ? [{ before: prior, after: edge }] : [];
+  });
   const changedEvidence = proposed.edges.filter(edge => {
     const prior = baselineEdges.get(edgeKey(edge));
     return prior && evidence(prior) !== evidence(edge);
   });
-  const beforeLinks = adjacency(base);
   const afterLinks = adjacency(proposed);
   const checked = new Map();
   const introducedCycles = addedEdges.filter(edge => {
@@ -118,10 +129,10 @@ function compareGraphs(base, proposed) {
     return checked.get(edge.target).has(edge.source);
   });
   return {
-    addedNodes, removedNodes, changedNodes, addedEdges, removedEdges, introducedCycles, changedEvidence,
+    addedNodes, removedNodes, changedNodes, addedEdges, removedEdges, introducedCycles, changedEvidence, changedPolicies,
     newlyExposed: exposure(base, proposed, addedEdges),
     noLongerExposed: exposure(proposed, base, removedEdges),
-    blastRadiusChanges: blastRadiusChanges(base, proposed, beforeLinks, afterLinks),
+    blastRadiusChanges: blastRadiusChanges(base, proposed),
     survivingRoutes: survivingRoutes(removedEdges, afterLinks, proposedNodes)
   };
 }
@@ -162,12 +173,14 @@ function markdown(report, base, proposed) {
     ...report.removedNodes.map(node => '- Removed component: ' + escape(node.name)),
     ...report.changedNodes.map(({ before, after }) => '- Edited component: ' + escape(before.name) + ' → ' + escape(after.name)),
     ...report.addedEdges.map(edge => '- Added relationship: ' + relationship(edge) + (edge.observedOnly ? ' (observed only)' : '')),
+    ...report.changedPolicies.map(({ before, after }) => '- Dependency policy: ' + relationship(after) + ' · ' +
+      (before.requirement || 'required') + ' → ' + after.requirement + (after.fallbackGroup ? ' (' + escape(after.fallbackGroup) + ')' : '')),
     ...report.changedEvidence.map(edge => '- Updated evidence: ' + relationship(edge)),
     ...report.removedEdges.map(edge => '- Removed relationship: ' + relationship(edge)));
   if (report.introducedCycles.length) lines.push('', '## New dependency cycles', '',
     ...report.introducedCycles.map(edge => '- A cycle includes ' + relationship(edge)));
   if (report.blastRadiusChanges.length) lines.push('', '## Blast radius changes', '',
-    ...report.blastRadiusChanges.map(({ node, before, after }) => '- ' + escape(node.name) + ': ' + before + ' → ' + after + ' reachable components'));
+    ...report.blastRadiusChanges.map(({ node, before, after }) => '- ' + escape(node.name) + ': ' + before + ' → ' + after + ' potentially affected components'));
   if (report.survivingRoutes.length) lines.push('', '## Remaining routes after relationship removal', '',
     ...report.survivingRoutes.map(({ path }) => '- ' + path.map(escape).join(' → ')));
   return lines.join('\n') + '\n';

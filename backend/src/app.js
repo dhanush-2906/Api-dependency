@@ -18,8 +18,10 @@ const datasetService = require('./services/dataset.service');
 datasetService.initialize();
 
 const app = express();
+app.disable('x-powered-by');
 
-app.use(cors());
+app.use(require('./workspaceAccess')(process.env.WORKSPACE_PASSWORD, process.env.NODE_ENV === 'production'));
+if (process.env.NODE_ENV !== 'production' && !process.env.WORKSPACE_PASSWORD) app.use(cors());
 app.use(express.json());
 
 // API Routes
@@ -31,6 +33,8 @@ app.use('/api/analysis', analysisRoutes);
 app.use('/api/metrics', metricsRoutes);
 app.use('/api/validation', validationRoutes);
 app.use('/api/ai', aiRoutes);
+
+app.use('/api', (req, res) => res.status(404).json({ success: false, error: 'Unknown API route' }));
 
 // Serve built React frontend in production
 const frontendDist = path.join(__dirname, '../../frontend/dist');
@@ -55,7 +59,8 @@ app.use((err, req, res, next) => {
   console.error('Server error:', err);
   res.status(err.status || 500).json({
     success: false,
-    error: err.message || 'Internal Server Error'
+    error: process.env.NODE_ENV === 'production' && (!err.status || err.status >= 500)
+      ? 'Internal server error' : err.message || 'Internal server error'
   });
 });
 

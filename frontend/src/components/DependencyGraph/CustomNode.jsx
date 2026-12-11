@@ -46,14 +46,14 @@ function CustomNode({ data, selected }) {
     nodeStateClass = 'direct-impact';
     statusChip = (
       <span className="node-status-chip direct">
-        Direct Impact · Hop 1
+        Direct Impact Â· Hop 1
       </span>
     );
   } else if (status === 'INDIRECT_IMPACT') {
     nodeStateClass = 'indirect-impact';
     statusChip = (
       <span className="node-status-chip indirect">
-        Indirect · Hop {distance}
+        Indirect Â· Hop {distance}
       </span>
     );
   } else if (status === 'UNAFFECTED') {
@@ -109,13 +109,6 @@ function CustomNode({ data, selected }) {
           {statusChip}
         </div>
       )}
-
-      <div className="node-bottom-row">
-        <span style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
-          Provider <ArrowRight size={10} /> Consumer
-        </span>
-        <span style={{ color: 'var(--text-muted)', fontSize: '0.6rem' }}>Canonical</span>
-      </div>
 
       <Handle type="source" position={Position.Right} style={{ background: 'var(--brand-primary)', width: 7, height: 7, border: 'none' }} />
       <Handle type="source" position={Position.Bottom} id="bottom" style={{ background: 'var(--brand-primary)', width: 7, height: 7, border: 'none' }} />

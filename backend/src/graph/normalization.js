@@ -13,12 +13,13 @@ const { inferComponentType } = require('../models/ComponentType');
  */
 function normalizeDataset(validRecords) {
   const componentsMap = new Map();
+  const idsByName = new Map(validRecords.map(rec => [toComponentId(rec.serviceName), rec._id || toComponentId(rec.serviceName)]));
   const rawEdges = [];
   const normalizationIssues = [];
 
   // Step 1: Register all primary declared components
   for (const rec of validRecords) {
-    const id = toComponentId(rec.serviceName);
+    const id = idsByName.get(toComponentId(rec.serviceName));
     const comp = new Component({
       id,
       name: rec.serviceName,
@@ -38,7 +39,7 @@ function normalizeDataset(validRecords) {
     if (!name || typeof name !== 'string') return null;
     const cleanName = name.trim();
     if (!cleanName) return null;
-    const id = toComponentId(cleanName);
+    const id = idsByName.get(toComponentId(cleanName)) || toComponentId(cleanName);
     if (!componentsMap.has(id)) {
       const comp = new Component({
         id,
@@ -54,7 +55,7 @@ function normalizeDataset(validRecords) {
 
   // Step 2: Build edges from dependencies and consumers
   for (const rec of validRecords) {
-    const currentId = toComponentId(rec.serviceName);
+    const currentId = idsByName.get(toComponentId(rec.serviceName));
 
     // Dependencies: Provider -> Current (current depends on dep)
     for (const dep of rec.dependencies) {

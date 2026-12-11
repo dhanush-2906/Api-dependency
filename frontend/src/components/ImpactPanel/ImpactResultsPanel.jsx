@@ -73,7 +73,7 @@ export default function ImpactResultsPanel({
             <div className="blast-gauge-track">
               <div 
                 className="blast-gauge-fill red" 
-                style={{ width: `${Math.max(5, blastPercent)}%` }}
+                style={{ width: `${blastPercent}%` }}
               ></div>
             </div>
           </div>
@@ -179,7 +179,7 @@ export default function ImpactResultsPanel({
       {impactPaths && impactPaths.length > 0 && (
         <div style={{ marginBottom: 14 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 6 }}>
-            <Route size={13} /> Complete Propagation Paths ({impactPaths.length})
+            <Route size={13} /> Shortest impact paths ({impactPaths.length})
           </div>
           <div style={{ maxHeight: 160, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 5 }}>
             {impactPaths.map((pathObj, idx) => (

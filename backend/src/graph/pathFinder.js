@@ -32,50 +32,27 @@ function findPathsBetween(graph, startId, targetId, maxPaths = 10) {
   return paths;
 }
 
-/**
- * Generates all downstream impact paths from rootId to every reachable node.
- * @param {DependencyGraph} graph 
- * @param {string} rootId 
- * @returns {Array<object>} Array of path objects with node IDs, names, and formatted string
- */
+// Return one shortest explanation per reachable component. Enumerating every
+// simple path duplicates explanations exponentially on converging branches.
 function generateImpactPaths(graph, rootId) {
-  const root = graph.getComponent(rootId);
-  if (!root) return [];
-
-  const allPaths = [];
-  const visited = new Set([rootId]);
-
-  function dfs(currentId, currentPath) {
-    const neighbors = graph.forwardAdjacency.get(currentId) || new Set();
-    
-    // If leaf or has children, record the path if length > 1
-    if (currentPath.length > 1) {
-      const names = currentPath.map(id => {
-        const comp = graph.getComponent(id);
-        return comp ? comp.name : id;
-      });
-      allPaths.push({
-        nodeIds: [...currentPath],
-        nodeNames: names,
-        pathString: names.join(' ? '),
-        targetId: currentId,
-        length: currentPath.length - 1
-      });
-    }
-
-    for (const neighborId of neighbors) {
-      if (!visited.has(neighborId)) {
-        visited.add(neighborId);
-        currentPath.push(neighborId);
-        dfs(neighborId, currentPath);
-        currentPath.pop();
-        visited.delete(neighborId);
-      }
+  if (!graph.hasComponent(rootId)) return [];
+  const queue = [rootId];
+  const parent = new Map([[rootId, null]]);
+  const paths = [];
+  for (let index = 0; index < queue.length; index++) {
+    const current = queue[index];
+    for (const targetId of graph.forwardAdjacency.get(current) || []) {
+      if (parent.has(targetId)) continue;
+      parent.set(targetId, current);
+      queue.push(targetId);
+      const nodeIds = [];
+      for (let id = targetId; id !== null; id = parent.get(id)) nodeIds.push(id);
+      nodeIds.reverse();
+      const nodeNames = nodeIds.map(id => graph.getComponent(id).name);
+      paths.push({ targetId, nodeIds, nodeNames, length: nodeIds.length - 1, pathString: nodeNames.join(' → ') });
     }
   }
-
-  dfs(rootId, [rootId]);
-  return allPaths;
+  return paths;
 }
 
 module.exports = {

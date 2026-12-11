@@ -35,12 +35,15 @@ function GraphInner({
   mode,
   impactData,
   layoutDirection,
-  onToggleLayout
+  onToggleLayout,
+  onReset,
+  panel
 }) {
   const [nodes, setNodes, onNodesChange] = useNodesState([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState([]);
-  const [showMinimap, setShowMinimap] = useState(true);
+  const [showMinimap, setShowMinimap] = useState(false);
 
+  const [scope, setScope] = useState(() => window.innerWidth <= 600 ? 'focus' : 'all');
   const { fitView, setCenter, getNode } = useReactFlow();
 
   // Process nodes and layout
@@ -86,7 +89,11 @@ function GraphInner({
       });
     }
 
-    const rawNodes = graphData.nodes.map(n => {
+    const subset = mode === 'NORMAL'
+      ? new Set([selectedComponentId, ...directUpstreamSet, ...directDownstreamSet])
+      : new Set(statusMap.keys());
+    const visible = id => scope === 'all' || !selectedComponentId || subset.has(id);
+    const rawNodes = graphData.nodes.filter(n => visible(n.id)).map(n => {
       let nodeStatus = 'NORMAL';
       let isDirectNeighbor = false;
       let neighborType = null;
@@ -108,7 +115,7 @@ function GraphInner({
           isDirectNeighbor = true;
           neighborType = 'DOWNSTREAM';
         } else {
-          nodeStatus = 'UNCONNECTED_DIMMED';
+          nodeStatus = 'NORMAL';
         }
       }
 
@@ -129,8 +136,8 @@ function GraphInner({
       };
     });
 
-    const rawEdges = graphData.edges.map(e => {
-      let edgeColor = '#243456';
+    const rawEdges = graphData.edges.filter(e => visible(e.source) && visible(e.target)).map(e => {
+      let edgeColor = '#475767';
       let strokeWidth = 1.5;
       let animated = false;
 
@@ -153,7 +160,7 @@ function GraphInner({
           strokeWidth = 2.2;
           animated = true;
         } else {
-          edgeColor = '#16233b';
+          edgeColor = '#475767';
         }
       }
 
@@ -161,6 +168,8 @@ function GraphInner({
         id: e.id,
         source: e.source,
         target: e.target,
+        sourceHandle: layoutDirection === 'TB' ? 'bottom' : undefined,
+        targetHandle: layoutDirection === 'TB' ? 'top' : undefined,
         animated,
         style: {
           stroke: edgeColor,
@@ -178,21 +187,12 @@ function GraphInner({
     const layouted = getLayoutedElements(rawNodes, rawEdges, layoutDirection);
     setNodes(layouted.nodes);
     setEdges(layouted.edges);
-  }, [graphData, selectedComponentId, selectedDetails, mode, impactData, layoutDirection]);
+  }, [graphData, selectedComponentId, selectedDetails, mode, impactData, layoutDirection, scope]);
 
-  // Center on selected component when it changes
   useEffect(() => {
-    if (selectedComponentId) {
-      const targetNode = getNode(selectedComponentId);
-      if (targetNode) {
-        setCenter(
-          targetNode.position.x + 110,
-          targetNode.position.y + 45,
-          { zoom: 1, duration: 400 }
-        );
-      }
-    }
-  }, [selectedComponentId, getNode, setCenter]);
+    const frame = requestAnimationFrame(() => fitView({ padding: 0.12 }));
+    return () => cancelAnimationFrame(frame);
+  }, [fitView, graphData, scope, layoutDirection, scope === 'focus' ? selectedDetails : null, mode, panel]);
 
   const onNodeClick = useCallback((_, node) => {
     onSelectComponent(node.id);
@@ -207,7 +207,7 @@ function GraphInner({
       const targetNode = getNode(selectedComponentId);
       if (targetNode) {
         setCenter(
-          targetNode.position.x + 110,
+          targetNode.position.x + 90,
           targetNode.position.y + 45,
           { zoom: 1.1, duration: 300 }
         );
@@ -216,7 +216,16 @@ function GraphInner({
   };
 
   return (
-    <div className="graph-canvas-container">
+    <section className="map-panel">
+      <div className="map-header"><div><h2>Dependency map</h2><small>Provider → consumer</small></div>
+        <select aria-label="Map scope" value={scope} onChange={event => setScope(event.target.value)}>
+          <option value="all">Full graph</option><option value="focus" disabled={!selectedComponentId}>{mode === 'NORMAL' ? 'Selected neighborhood' : 'Affected systems'}</option>
+        </select>
+      </div>
+      {mode !== 'NORMAL' && <div className="analysis-state" role="status">
+        <span>{mode === 'FAILURE_SIMULATION' ? 'Outage simulation' : 'Change analysis'} · {impactData?.rootComponent.name}</span><button onClick={onReset}>Exit analysis ×</button>
+      </div>}
+      <div className="graph-canvas-container">
       <div className="graph-floating-toolbar">
         <button 
           className="toolbar-btn" 
@@ -224,7 +233,7 @@ function GraphInner({
           title="Toggle Hierarchical Flow Direction"
         >
           <LayoutGrid size={13} />
-          <span>{layoutDirection === 'LR' ? 'Horizontal (L?R)' : 'Vertical (T?B)'}</span>
+          <span>{layoutDirection === 'LR' ? 'Horizontal' : 'Vertical'}</span>
         </button>
 
         <div style={{ width: 1, height: 16, background: 'var(--border-default)' }}></div>
@@ -243,6 +252,7 @@ function GraphInner({
 
         <button 
           className="toolbar-btn" 
+          aria-pressed={showMinimap}
           onClick={() => setShowMinimap(!showMinimap)}
           title="Toggle MiniMap"
         >
@@ -264,7 +274,7 @@ function GraphInner({
         maxZoom={1.8}
       >
         <Background color="#1a2744" gap={24} size={1} />
-        <Controls showInteractive={false} style={{ display: 'none' }} />
+        <Controls position="bottom-left" showInteractive={false} showFitView={false} />
         {showMinimap && (
           <MiniMap
             nodeColor={(node) => {
@@ -287,8 +297,9 @@ function GraphInner({
         )}
       </ReactFlow>
 
-      <Legend mode={mode} />
-    </div>
+      </div>
+      <details className="map-legend"><summary>Map legend</summary><Legend mode={mode} /></details>
+    </section>
   );
 }
 

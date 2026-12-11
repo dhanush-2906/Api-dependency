@@ -145,6 +145,33 @@ describe('SQLite Persistence Layer Tests', () => {
     ecosystemStore.deleteComponent('persistent-service');
   });
 
+  test('deleting a referenced component removes incident edges across rebuilds', () => {
+    datasetService.deleteComponent('auth-service');
+    datasetService.initialize();
+    const graph = datasetService.getGraph();
+    expect(graph.hasComponent('auth-service')).toBe(false);
+    expect(graph.edges.some(edge => [edge.source, edge.target].includes('auth-service'))).toBe(false);
+    datasetService.resetEcosystem();
+    expect(datasetService.getGraph().hasComponent('auth-service')).toBe(true);
+  });
+
+  test('editing an inferred component removes opposite declarations and keeps its type', () => {
+    datasetService.updateComponent('customer-portal', { dependencies: [], type: 'EXTERNAL' });
+    datasetService.initialize();
+    const graph = datasetService.getGraph();
+    expect(graph.getDirectUpstream('customer-portal')).toHaveLength(0);
+    expect(graph.getComponent('customer-portal').type).toBe('EXTERNAL');
+  });
+
+  test('renaming a custom component preserves its identity and incoming references', () => {
+    datasetService.createComponent({ name: 'Telemetry' });
+    datasetService.updateComponent('order-service', { dependencies: ['Telemetry'] });
+    datasetService.updateComponent('telemetry', { name: 'Signals' });
+    datasetService.initialize();
+    expect(datasetService.getGraph().getComponent('telemetry').name).toBe('Signals');
+    expect(datasetService.getGraph().getDirectUpstream('order-service').map(c => c.name)).toEqual(['Signals']);
+  });
+
   test('REST API CRUD operations should persist in SQLite and update canonical graph', async () => {
     // POST /api/components
     const createRes = await request(app)

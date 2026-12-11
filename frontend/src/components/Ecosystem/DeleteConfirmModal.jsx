@@ -1,3 +1,4 @@
+import Dialog from '../Dialog/Dialog';
 import React from 'react';
 import { AlertTriangle, Trash2, X } from 'lucide-react';
 
@@ -24,7 +25,7 @@ export default function DeleteConfirmModal({
   const hasImpact = downstreamCount > 0;
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
+    <Dialog label="Delete component" onClose={onClose}>
       <div
         className="modal-panel"
         style={{ maxWidth: 420 }}
@@ -94,6 +95,6 @@ export default function DeleteConfirmModal({
           </button>
         </div>
       </div>
-    </div>
+    </Dialog>
   );
 }

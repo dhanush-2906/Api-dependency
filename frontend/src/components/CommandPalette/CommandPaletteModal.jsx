@@ -1,3 +1,4 @@
+import Dialog from '../Dialog/Dialog';
 import React, { useState, useEffect, useRef } from 'react';
 import { 
   Search, 
@@ -52,7 +53,7 @@ export default function CommandPaletteModal({
       type: 'COMPONENT',
       id: c.id,
       title: c.name,
-      subtitle: `${c.type === 'SERVICE' ? 'API Service' : c.type} · Select & inspect in topology`,
+      subtitle: `${c.type === 'SERVICE' ? 'API Service' : c.type} Â· Select & inspect in topology`,
       icon: c.type === 'SERVICE' ? <Server size={14} color="var(--service-color)" /> :
             c.type === 'APPLICATION' ? <AppWindow size={14} color="var(--app-color)" /> :
             c.type === 'DATABASE' ? <Database size={14} color="var(--db-color)" /> :
@@ -181,7 +182,7 @@ export default function CommandPaletteModal({
   };
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
+    <Dialog label="Workspace commands" onClose={onClose}>
       <div className="palette-dialog" onClick={(e) => e.stopPropagation()}>
         <div className="palette-search-row">
           <Search size={16} color="var(--text-muted)" />
@@ -237,6 +238,6 @@ export default function CommandPaletteModal({
           <span><kbd>esc</kbd> to close</span>
         </div>
       </div>
-    </div>
+    </Dialog>
   );
 }

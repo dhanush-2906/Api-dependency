@@ -1,7 +1,7 @@
 import dagre from '@dagrejs/dagre';
 
-const nodeWidth = 240;
-const nodeHeight = 85;
+const nodeWidth = 180;
+const nodeHeight = 100;
 
 /**
  * Computes hierarchical layout using Dagre.
@@ -15,8 +15,8 @@ export const getLayoutedElements = (nodes, edges, direction = 'LR') => {
 
   dagreGraph.setGraph({
     rankdir: direction,
-    nodesep: 40,
-    ranksep: 80,
+    nodesep: 22,
+    ranksep: 42,
     align: 'DL'
   });
 

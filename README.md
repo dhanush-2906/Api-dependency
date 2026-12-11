@@ -1,173 +1,45 @@
-﻿# API Dependency Visualizer & Change Impact Analyzer
+# API Dependency Visualizer & Change Impact Analyzer
 
-**UPS Hackathon 2026 - Use Case ID: 2026 GH-CTI-01**
+A graph workspace for exploring service dependencies and estimating which components a planned change or outage could affect. Built for UPS Hackathon 2026, use case 2026 GH-CTI-01.
 
-A full-stack web application for enterprise microservice ecosystem visualization, dependency topology exploration, outage blast radius simulation, change impact analysis, and natural-language AI Architecture Copilot.
+## Run locally
 
----
+Use Node.js 24. From the repository root, install the two packages separately.
 
-## Architecture Overview
+```sh
+npm ci --prefix backend
+npm ci --prefix frontend
+npm run backend:dev
+```
 
-`
-                      +-----------------------------+
-                      |   YAML Dataset (9 Files)    |
-                      +--------------+--------------+
-                                     |
-                                     v
-                      +-----------------------------+
-                      |    YAML Parser & Loader     |
-                      +--------------+--------------+
-                                     |
-                                     v
-                      +-----------------------------+
-                      |  Normalizer & Deduplicator  |
-                      +--------------+--------------+
-                                     |
-                                     v
-                      +-----------------------------+
-                      |  Canonical Graph Model      |
-                      |  (Provider -> Consumer)     |
-                      +-------+--------------+------+
-                              |              |
-                +-------------+--+        +--+-------------+
-                |                |        |                |
-                v                v        v                v
-          Upstream BFS    Downstream BFS  PathFinder   Metrics Engine
-                |                |        |                |
-                +-------------+--+--------+----------------+
-                              |
-                              +--------------------+
-                              |                    |
-                              v                    v
-                      +---------------+   +-----------------------------+
-                      |  REST API     |   | AI Architecture Copilot     |
-                      |  (:5000)      |   | (Hugging Face / Llama 3.3)  |
-                      +-------+-------+   +--------------+--------------+
-                              |                          |
-                              +------------+-------------+
-                                           | JSON / HTTP
-                                           v
-                            +-----------------------------+
-                            | React + React Flow (:5173)  |
-                            | - Dagre Layout & Topology   |
-                            | - Outage Blast Radius View  |
-                            | - Change Impact Paths       |
-                            | - Ecosystem CRUD Management |
-                            | - AI Architecture Copilot   |
-                            +-----------------------------+
-`
+Start `npm run frontend:dev` in another terminal and open http://localhost:5173. Vite forwards API requests to Express on port 5000. To serve the compiled app and API together, run `npm run frontend:build` and `npm start`.
 
----
+## Explore the graph
 
-## Core Principles & Semantics
+Select a component to inspect its providers and consumers. Change the map scope to **Selected neighborhood** to isolate its direct connections. **Simulate outage** and **Analyze change impact** highlight downstream components and show one shortest explanation per affected component. **Exit analysis** returns to exploration. On narrow screens the Components, Map, and Inspector buttons switch panels.
 
-1. **Canonical Edge Direction**: Provider -> Consumer (Forward = Downstream, Reverse = Upstream).
-2. **Dataset Ingestion**:
-   - dependencies entries are reversed into Provider -> Consumer.
-   - consumers entries are directly mapped as Provider -> Consumer.
-   - Edges declared across multiple files are deduplicated into single canonical edges.
-3. **Direction-Aware Impact Propagation**:
-   - Outage / Change Impact propagates downstream from the affected node toward dependent consumers.
-   - Upstream components are contextual dependencies and are not assumed to fail symmetrically.
-   - Direct impact: graph distance = 1; Indirect impact: graph distance > 1.
-4. **Dynamic Computation**:
-   - Zero hardcoded metrics or results. All connectivity counts, blast radius scores, and critical candidates are computed dynamically at runtime using in-memory graph traversals.
+The Workspace menu includes dataset checks, available seed scenarios and seed restoration. Commands opens with Ctrl/Cmd + K. Copilot opens with Ctrl/Cmd + J. Recognized questions use the local graph engine. For model-assisted questions set `HF_TOKEN` in `backend/.env` for local development, or in the platform environment for deployment. The backend sends prompt context to Hugging Face when it uses that service.
 
----
+## Graph and storage
 
-## AI Architecture Copilot
+Express loads YAML from `backend/data` or `DATASET_DIR`. Dependencies and consumers both normalize to provider → consumer edges. Breadth-first traversal separates direct consumers from transitive ones. Reachability describes potential exposure according to the declared topology. The graph includes inferred components referenced by other records.
 
-The **AI Architecture Copilot** extends the platform with an interactive, architecture-aware natural language assistant powered by **Hugging Face** (meta-llama/Llama-3.3-70B-Instruct).
+SQLite stores component additions, seed overrides and deletions. Edits rebuild the in-memory graph. Seed restoration clears the edits and rebuilds from YAML. An empty database can import an existing legacy mutations JSON file alongside it. Set `SQLITE_DB_PATH` to control the database location.
 
-### Key Capabilities
-- **Architecture Q&A**: Answers topological questions grounded directly in the active in-memory graph.
-- **Outage Blast Analysis**: Evaluates single and multi-component failure cascades with exact affected systems counts.
-- **Explainability & Path Tracing**: Explains why systems are affected using calculated step-by-step breadcrumb paths (e.g. Auth Service -> Customer Service -> Customer Portal).
-- **Risk & Single Point of Failure (SPOF) Analysis**: Highlights high-fanout services, central bottlenecks, and systemic risks.
-- **Natural Language Ecosystem Modifications**: Interprets requests to create, update, or delete components or relationships, previews proposed changes with risk indicators, requires explicit user confirmation, and automatically triggers live graph hot-reloads.
-- **FACT / INFERENCE / RECOMMENDATION Structuring**: Clearly demarcates measured topological data from architectural deductions and engineering advice.
+The API exposes `/api/components`, `/api/graph`, `/api/metrics`, `/api/validation`, `/api/impact/failure/:id`, `/api/impact/change/:id`, and the Copilot chat, execute and suggestions routes under `/api/ai`.
 
-### Hugging Face Configuration
-Configure the token in ackend/.env:
-`env
-PORT=5000
-HF_TOKEN=your_hugging_face_token_here
-HF_MODEL=meta-llama/Llama-3.3-70B-Instruct
-`
+## Private deployment
 
-### Security & Grounding Model
-- HF_TOKEN is strictly maintained server-side and never leaked to the browser or frontend.
-- Deterministic graph calculations remain the authoritative source of truth. The AI does not invent nodes, edges, or impact metrics.
-- Destructive operations (component deletion, relationship changes) require explicit confirmation before execution.
+The Render blueprint builds the frontend, serves the API and UI on one origin and uses a paid Starter instance with a 1 GB persistent disk at `/var/data`. Provisioning this blueprint incurs hosting charges. Use one application instance per SQLite database. For another host, provide a durable database path, HTTPS termination, Node 24, the built frontend and the backend runtime dependencies.
 
----
+With `NODE_ENV=production`, set a strong `WORKSPACE_PASSWORD`. The browser prompts for username `operator` and the configured password. Render generates this secret in the service environment. The single shared operator account can view and edit the workspace. The health probe at `/api/health` is public. Use HTTPS for this authentication scheme. Rotate the secret through the hosting platform. Back up the database using SQLite’s online backup facility or a consistent stopped-instance backup, and verify restoration before storing important data.
 
-## Quick Start Guide
+## Verification
 
-### Prerequisites
-- Node.js (v18+)
-- npm (v9+)
-
-### 1. Run Automated Test Suite
-`ash
-cd backend
+```sh
 npm test
-`
-Runs all 42 unit and integration test cases verifying parser, normalization, BFS traversals, cycle safety, metrics computation, ecosystem CRUD persistence, entity resolution, and AI Copilot intent extraction/execution.
+npm run frontend:build
+node backend/scripts/verify-sqlite-persistence.js
+```
 
-### 2. Start Backend Server
-`ash
-cd backend
-npm start
-`
-Backend runs on http://localhost:5000.
-
-### 3. Start Frontend Development Server
-In a new terminal:
-`ash
-cd frontend
-npm run dev
-`
-Frontend runs on http://localhost:5173.
-
----
-
-## REST API Documentation
-
-| Endpoint | Method | Description |
-|---|---|---|
-| /api/health | GET | Health status and timestamp |
-| /api/components | GET | List all identified ecosystem components (supports ?type= filter) |
-| /api/components | POST | Create a new user-defined component |
-| /api/components/:id | GET | Get component metadata, direct/indirect upstream & downstream reach |
-| /api/components/:id | PUT | Update an existing component's type, dependencies, or consumers |
-| /api/components/:id | DELETE | Remove a component from the ecosystem |
-| /api/components/reset | POST | Reset ecosystem to original seed YAML dataset |
-| /api/graph | GET | Returns normalized nodes and canonical edges for visualization |
-| /api/impact/failure/:id | GET | Simulates service outage and computes downstream blast radius |
-| /api/impact/change/:id | GET | Analyzes downstream change impact and affected applications |
-| /api/metrics | GET | Dynamically calculated ecosystem metrics and candidate scores |
-| /api/validation | GET | Dataset validation report and schema integrity status |
-| /api/ai/chat | POST | Interact with the AI Architecture Copilot via natural language |
-| /api/ai/execute | POST | Execute confirmed architecture mutations proposed by the AI |
-| /api/ai/suggestions | GET | Contextual prompt suggestions based on active graph state |
-
----
-
-## Demo Walkthrough
-
-1. **Dashboard & Metrics**: Open http://localhost:5173. Notice dynamic counts for Microservices, Applications, Databases, External Gateways, Most Connected Service, and Candidate Critical Service.
-2. **AI Architecture Copilot**: Click the **AI Copilot** button in the header (or floating launcher in bottom-right, or press Ctrl+J).
-   - Try prompt: *"Summarize my architecture"*
-   - Try prompt: *"What happens if Auth Service fails?"*
-   - Try prompt: *"Why is Customer Portal affected by Auth Service?"*
-   - Try prompt: *"What are the biggest architectural risks?"*
-   - Try prompt: *"Create Notification Service as an API depending on Auth Service and consumed by Customer Portal"*
-   - Review the **Change Preview Card** and click **Confirm & Apply**. Notice the graph, metric cards, and sidebar immediately update without reloading the page!
-3. **Interactive Graph**: Pan, zoom, click nodes, or toggle between Horizontal (Left-to-Right) and Vertical (Top-to-Bottom) Dagre layouts.
-4. **Outage Simulation**:
-   - Select Auth Service and click **Simulate Outage**.
-   - Observe the pulsating Crimson Red root node, Direct impacted nodes (1 hop), Indirect impacted nodes (2+ hops), and affected end-user applications highlighted with glowing animated edges.
-5. **Change Impact Analysis**:
-   - Select Inventory Service and click **Analyze Change Impact**.
-   - Review explainable dependency paths (e.g. Inventory Service -> Order Service -> Invoice Service).
+Jest and the restart verification script use temporary SQLite databases. Coverage includes parsing, graph direction, cyclic traversal, impact analysis, Copilot operations, workspace access, and persistence across rebuilds.

@@ -1,3 +1,4 @@
+import Dialog from '../Dialog/Dialog';
 import React from 'react';
 import { X, CheckCircle2, AlertTriangle, FileCode, Check } from 'lucide-react';
 
@@ -7,7 +8,7 @@ export default function ValidationModal({ isOpen, onClose, validationReport }) {
   const { isValid, issues, validRecords } = validationReport;
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
+    <Dialog label="Dataset checks" onClose={onClose}>
       <div className="modal-dialog" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header-row">
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -69,6 +70,6 @@ export default function ValidationModal({ isOpen, onClose, validationReport }) {
           )}
         </div>
       </div>
-    </div>
+    </Dialog>
   );
 }

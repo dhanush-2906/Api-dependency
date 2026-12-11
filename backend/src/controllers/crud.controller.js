@@ -97,7 +97,7 @@ function updateComponent(req, res, next) {
     if (req.body.dependencies !== undefined) patch.dependencies = req.body.dependencies;
     if (req.body.consumers !== undefined) patch.consumers = req.body.consumers;
     // name is allowed only for user-created components
-    if (req.body.name !== undefined) patch.name = req.body.name.trim();
+    if (req.body.name !== undefined) patch.name = req.body.name;
 
     const comp = datasetService.updateComponent(id, patch);
     if (!comp) {

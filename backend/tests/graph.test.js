@@ -1,6 +1,7 @@
 const datasetService = require('../src/services/dataset.service');
 const { traverseDownstream, traverseUpstream } = require('../src/graph/traversal');
 const { DependencyGraph } = require('../src/graph/graph');
+const { generateImpactPaths } = require('../src/graph/pathFinder');
 const { Component } = require('../src/models/Component');
 
 describe('Graph Traversal & Cycle Safety', () => {
@@ -28,6 +29,17 @@ describe('Graph Traversal & Cycle Safety', () => {
     expect(directUpstreamIds).toContain('inventory-service');
     expect(directUpstreamIds).toContain('pricing-service');
     expect(directUpstreamIds).toContain('payment-service');
+  });
+
+  test('impact explanations keep the shortest path through converging branches and cycles', () => {
+    const graph = new DependencyGraph();
+    for (const id of ['a', 'b', 'c', 'd']) graph.addComponent(new Component({ id, name: id }));
+    for (const [source, target] of [['a', 'b'], ['b', 'c'], ['c', 'd'], ['a', 'd'], ['d', 'a']]) {
+      graph.addEdge({ source, target });
+    }
+    const paths = generateImpactPaths(graph, 'a');
+    expect(paths).toHaveLength(3);
+    expect(paths.find(path => path.targetId === 'd').nodeIds).toEqual(['a', 'd']);
   });
 
   test('should safely terminate on cyclic graphs without infinite recursion', () => {

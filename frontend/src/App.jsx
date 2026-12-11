@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { ReactFlowProvider } from '@xyflow/react';
 
 import Header from './components/Header/Header';
@@ -13,7 +13,7 @@ import ComponentModal from './components/Ecosystem/ComponentModal';
 import DeleteConfirmModal from './components/Ecosystem/DeleteConfirmModal';
 import MutationToast from './components/Ecosystem/MutationToast';
 import AiCopilotDrawer from './components/Copilot/AiCopilotDrawer';
-import AiCopilotTrigger from './components/Copilot/AiCopilotTrigger';
+import { ListTree, Network, SlidersHorizontal } from 'lucide-react';
 
 import {
   getGraphData,
@@ -30,6 +30,8 @@ import {
 } from './services/api';
 
 export default function App() {
+  const [mobilePanel, setMobilePanel] = useState('map');
+  const selectionRequest = useRef(0);
   const [components, setComponents] = useState([]);
   const [graphData, setGraphData] = useState(null);
   const [metrics, setMetrics] = useState(null);
@@ -64,6 +66,20 @@ export default function App() {
   const showToast = (type, message) => setToast({ type, message });
   const dismissToast = () => setToast(null);
 
+  // Handle component selection
+  const handleSelectComponent = useCallback(async (id) => {
+    if (!id) return;
+    const request = ++selectionRequest.current;
+    setSelectedDetails(null);
+    setSelectedComponentId(id);
+    try {
+      const details = await getComponentById(id);
+      if (request === selectionRequest.current) setSelectedDetails(details);
+    } catch (err) {
+      if (request === selectionRequest.current) setToast({ type: 'error', message: 'Could not load component details. Select it again to retry.' });
+    }
+  }, []);
+
   // ─── Initial Data Fetch ────────────────────────────────────────────────────
   const loadInitialData = async () => {
     try {
@@ -88,7 +104,7 @@ export default function App() {
       }
     } catch (err) {
       console.error('Failed to load initial dataset:', err);
-      setError('Failed to connect to backend server. Make sure the backend is running on port 5000.');
+      setError('The workspace could not load its data. Check your connection and retry.');
     } finally {
       setLoading(false);
     }
@@ -111,22 +127,18 @@ export default function App() {
       setImpactData(null);
       setMode('NORMAL');
 
-      if (selectId) {
-        await handleSelectComponent(selectId);
-      } else if (selectedComponentId) {
-        // Re-fetch details for current selection (topology may have changed)
-        try {
-          const details = await getComponentById(selectedComponentId);
-          setSelectedDetails(details);
-        } catch {
-          setSelectedDetails(null);
-          setSelectedComponentId(null);
-        }
+      const nextId = selectId || selectedComponentId;
+      if (cList.some(c => c.id === nextId)) {
+        await handleSelectComponent(nextId);
+      } else {
+        selectionRequest.current++;
+        setSelectedDetails(null);
+        setSelectedComponentId(null);
       }
     } catch (err) {
-      console.error('Failed to refresh ecosystem:', err);
+      setError('Your change was saved, but the workspace could not refresh. Retry to load the latest graph.');
     }
-  }, [selectedComponentId]);
+  }, [selectedComponentId, handleSelectComponent]);
 
   useEffect(() => {
     loadInitialData();
@@ -135,6 +147,7 @@ export default function App() {
   // Global Keyboard Shortcuts (Ctrl+K / Cmd+K for Palette, Ctrl+J / Cmd+J for AI Copilot)
   useEffect(() => {
     const handleKeyDown = (e) => {
+      if (document.querySelector("dialog[open]")) return;
       if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
         e.preventDefault();
         setIsPaletteOpen(prev => !prev);
@@ -147,17 +160,10 @@ export default function App() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
-  // Handle component selection
-  const handleSelectComponent = useCallback(async (id) => {
-    if (!id) return;
-    setSelectedComponentId(id);
-    try {
-      const details = await getComponentById(id);
-      setSelectedDetails(details);
-    } catch (err) {
-      console.error('Failed to load component details:', err);
-    }
-  }, []);
+  const inspect = (id) => {
+    handleSelectComponent(id);
+    setMobilePanel('inspect');
+  };
 
   // Simulate Failure
   const handleSimulateFailure = async (id) => {
@@ -167,9 +173,9 @@ export default function App() {
       const impact = await simulateFailure(id);
       setImpactData(impact);
       setMode('FAILURE_SIMULATION');
-      setSelectedComponentId(id);
+      inspect(id);
     } catch (err) {
-      console.error('Failure simulation failed:', err);
+      showToast('error', 'Outage simulation failed. Please retry.');
     } finally {
       setLoadingImpact(false);
     }
@@ -183,9 +189,9 @@ export default function App() {
       const impact = await analyzeChangeImpact(id);
       setImpactData(impact);
       setMode('CHANGE_IMPACT_ANALYSIS');
-      setSelectedComponentId(id);
+      inspect(id);
     } catch (err) {
-      console.error('Change impact analysis failed:', err);
+      showToast('error', 'Change analysis failed. Please retry.');
     } finally {
       setLoadingImpact(false);
     }
@@ -284,6 +290,7 @@ export default function App() {
   };
 
   const handleResetEcosystem = async () => {
+    if (!window.confirm('Restore the seed dataset? This removes saved changes and custom components.')) return;
     try {
       await resetEcosystem();
       showToast('success', 'Ecosystem reset to seed dataset.');
@@ -329,6 +336,7 @@ export default function App() {
   return (
     <div className="app-shell">
       <Header
+        components={components}
         mode={mode}
         onReset={handleResetSimulation}
         onOpenValidation={() => setIsValidationOpen(true)}
@@ -342,10 +350,12 @@ export default function App() {
 
       <MetricCards
         metrics={metrics}
-        onSelectComponent={handleSelectComponent}
+        onSelectComponent={inspect}
       />
 
-      <main className="main-workspace">
+      <nav className="panel-switch" aria-label="Workspace panels">{[[ListTree, 'list', 'Components'], [Network, 'map', 'Map'], [SlidersHorizontal, 'inspect', 'Inspector']].map(([Icon, id, name]) =>
+        <button key={id} aria-pressed={mobilePanel === id} onClick={() => setMobilePanel(id)}><Icon size={16}/>{name}</button>)}</nav>
+      <main className={'main-workspace panel-' + mobilePanel}>
         <SearchFilterBar
           components={components}
           searchQuery={searchQuery}
@@ -353,41 +363,43 @@ export default function App() {
           selectedType={selectedType}
           onTypeSelect={setSelectedType}
           selectedComponentId={selectedComponentId}
-          onSelectComponent={handleSelectComponent}
+          onSelectComponent={inspect}
           onAddComponent={handleOpenAddModal}
         />
 
         <ReactFlowProvider>
           <DependencyGraph
             graphData={graphData}
+            panel={mobilePanel}
             selectedComponentId={selectedComponentId}
             selectedDetails={selectedDetails}
-            onSelectComponent={handleSelectComponent}
+            onSelectComponent={inspect}
             mode={mode}
             impactData={impactData}
             layoutDirection={layoutDirection}
             onToggleLayout={handleToggleLayout}
+            onReset={handleResetSimulation}
           />
         </ReactFlowProvider>
 
         <aside className="inspector-sidebar">
+          {mode !== 'NORMAL' && impactData && (
+            <ImpactResultsPanel
+              impactData={impactData}
+              onReset={handleResetSimulation}
+              onSelectComponent={inspect}
+            />
+          )}
           <ComponentDetailsPanel
             selectedDetails={selectedDetails}
             onSimulateFailure={handleSimulateFailure}
             onAnalyzeChange={handleAnalyzeChange}
-            onSelectComponent={handleSelectComponent}
+            onSelectComponent={inspect}
             onEditComponent={handleOpenEditModal}
             onDeleteComponent={handleOpenDeleteModal}
             loadingImpact={loadingImpact}
           />
 
-          {mode !== 'NORMAL' && impactData && (
-            <ImpactResultsPanel
-              impactData={impactData}
-              onReset={handleResetSimulation}
-              onSelectComponent={handleSelectComponent}
-            />
-          )}
         </aside>
       </main>
 
@@ -402,7 +414,7 @@ export default function App() {
         onClose={() => setIsPaletteOpen(false)}
         components={components}
         selectedComponentId={selectedComponentId}
-        onSelectComponent={handleSelectComponent}
+        onSelectComponent={inspect}
         onSimulateFailure={handleSimulateFailure}
         onAnalyzeChange={handleAnalyzeChange}
         onResetSimulation={handleResetSimulation}
@@ -439,13 +451,8 @@ export default function App() {
         selectedDetails={selectedDetails}
         mode={mode}
         impactData={impactData}
-        onSelectComponent={handleSelectComponent}
+        onSelectComponent={inspect}
         onRefreshEcosystem={refreshEcosystem}
-      />
-
-      <AiCopilotTrigger
-        isOpen={isCopilotOpen}
-        onToggle={() => setIsCopilotOpen(true)}
       />
 
       <MutationToast toast={toast} onDismiss={dismissToast} />

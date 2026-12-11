@@ -1,3 +1,4 @@
+import Dialog from '../Dialog/Dialog';
 import React, { useState, useEffect } from 'react';
 import { X, Server, AppWindow, Database, Globe, PlusCircle, Edit3 } from 'lucide-react';
 import ComponentSelector from './ComponentSelector';
@@ -38,8 +39,8 @@ export default function ComponentModal({
   // Pre-fill for edit mode
   useEffect(() => {
     if (isOpen && mode === 'edit' && initialData) {
-      setName(initialData.name || '');
-      setType(initialData.type || 'SERVICE');
+      setName(initialData.component.name || '');
+      setType(initialData.component.type || 'SERVICE');
       // Get dependency names from directUpstream
       setDependencies(initialData.directUpstream ? initialData.directUpstream.map(u => u.name) : []);
       setConsumers(initialData.directDownstream ? initialData.directDownstream.map(d => d.name) : []);
@@ -75,7 +76,7 @@ export default function ComponentModal({
   const isEdit = mode === 'edit';
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
+    <Dialog label={isEdit ? "Edit component" : "Add component"} onClose={onClose}>
       <div className="modal-panel ecosystem-modal" onClick={e => e.stopPropagation()}>
         {/* Header */}
         <div className="modal-panel-header">
@@ -105,17 +106,18 @@ export default function ComponentModal({
 
           {/* Name */}
           <div className="form-group">
-            <label className="form-label">Component Name *</label>
+            <label htmlFor="component-name" className="form-label">Component Name *</label>
             <input
+              id="component-name"
               type="text"
               className="form-input"
               placeholder="e.g. notification-service"
               value={name}
               onChange={e => setName(e.target.value)}
-              disabled={isEdit && !initialData?.isUserCreated}
+              disabled={isEdit && !initialData?.component?.isUserCreated}
               autoFocus
             />
-            {isEdit && !initialData?.isUserCreated && (
+            {isEdit && !initialData?.component?.isUserCreated && (
               <p className="form-hint">Name cannot be changed for dataset-defined components.</p>
             )}
           </div>
@@ -149,7 +151,7 @@ export default function ComponentModal({
               allComponents={allComponents}
               selected={dependencies}
               onChange={setDependencies}
-              excludeId={isEdit ? initialData?.id : null}
+              excludeId={isEdit ? initialData?.component?.id : null}
               placeholder="Pick upstream providers..."
             />
           </div>
@@ -164,7 +166,7 @@ export default function ComponentModal({
               allComponents={allComponents}
               selected={consumers}
               onChange={setConsumers}
-              excludeId={isEdit ? initialData?.id : null}
+              excludeId={isEdit ? initialData?.component?.id : null}
               placeholder="Pick downstream consumers..."
             />
           </div>
@@ -183,6 +185,6 @@ export default function ComponentModal({
           </div>
         </form>
       </div>
-    </div>
+    </Dialog>
   );
 }

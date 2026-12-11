@@ -4,7 +4,25 @@ const { normalizeDataset } = require('../graph/normalization');
 const { DependencyGraph } = require('../graph/graph');
 const { toComponentId } = require('../models/Component');
 const ecosystemStore = require('./ecosystemStore');
+const { getDatabase } = require('../database/sqlite');
 const config = require('../config');
+
+function validateMutation(data) {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    throw Object.assign(new Error('Expected a component object.'), { status: 400 });
+  }
+  if (data.name !== undefined && !toComponentId(data.name)) {
+    throw Object.assign(new Error('Enter a name containing a letter or number.'), { status: 400 });
+  }
+  if (data.type !== undefined && !['SERVICE', 'APPLICATION', 'DATABASE', 'EXTERNAL'].includes(data.type)) {
+    throw Object.assign(new Error('Unknown component type.'), { status: 400 });
+  }
+  for (const field of ['dependencies', 'consumers']) {
+    if (data[field] !== undefined && (!Array.isArray(data[field]) || data[field].some(name => !toComponentId(name)))) {
+      throw Object.assign(new Error(field + ' must contain component names.'), { status: 400 });
+    }
+  }
+}
 
 class DatasetService {
   constructor() {
@@ -47,6 +65,16 @@ class DatasetService {
       return !storeState.deletedIds.includes(id);
     });
 
+    // Inferred components have no YAML record. Materialize their persisted edits.
+    const declared = new Set(records.map(record => toComponentId(record.serviceName)));
+    for (const id of Object.keys(storeState.updates)) {
+      if (!declared.has(id) && !storeState.deletedIds.includes(id)) {
+        const names = records.flatMap(record => [...record.dependencies, ...record.consumers]);
+        records.push({ serviceName: names.find(name => toComponentId(name) === id) || id,
+          dependencies: [], consumers: [], filename: null });
+      }
+    }
+
     // 3. Apply updates to seed components
     records = records.map(rec => {
       const id = toComponentId(rec.serviceName);
@@ -75,6 +103,12 @@ class DatasetService {
     }
 
     // 5. Normalize and build graph from the merged records
+    const hidden = new Set(storeState.deletedIds);
+    for (const component of storeState.components) hidden.delete(component._id);
+    for (const record of records) {
+      record.dependencies = record.dependencies.filter(name => !hidden.has(toComponentId(name)));
+      record.consumers = record.consumers.filter(name => !hidden.has(toComponentId(name)));
+    }
     this.normalizedData = normalizeDataset(records);
     this.graph = DependencyGraph.fromNormalizedData(this.normalizedData);
   }
@@ -122,11 +156,13 @@ class DatasetService {
    * @returns {object} The created component's toJSON representation
    */
   createComponent(data) {
+    validateMutation(data);
     this.ensureInitialized();
     const { name, type, dependencies = [], consumers = [] } = data;
     const id = toComponentId(name);
 
-    if (this.graph.hasComponent(id)) {
+    if (!id) throw Object.assign(new Error("A component name needs a letter or number."), { status: 400 });
+    if (this.graph.hasComponent(id) || this.graph.getAllComponents().some(c => toComponentId(c.name) === id)) {
       const err = new Error(`A component with the name "${name}" already exists (ID: ${id}).`);
       err.status = 409;
       throw err;
@@ -154,6 +190,7 @@ class DatasetService {
    * @returns {object} The updated component's toJSON representation
    */
   updateComponent(id, data) {
+    validateMutation(data);
     this.ensureInitialized();
 
     if (!this.graph.hasComponent(id)) {
@@ -165,27 +202,45 @@ class DatasetService {
     const storeState = ecosystemStore.getState();
     const userComp = storeState.components.find(c => c._id === id);
 
-    if (userComp) {
-      // Fully replace user-created component fields
-      ecosystemStore.updateComponent(id, {
-        _id: id,
-        name: data.name !== undefined ? data.name.trim() : userComp.name,
-        type: data.type !== undefined ? data.type : userComp.type,
-        dependencies: data.dependencies !== undefined ? data.dependencies : userComp.dependencies,
-        consumers: data.consumers !== undefined ? data.consumers : userComp.consumers
-      });
-    } else {
-      // Seed component — store as overlay patch (name changes not allowed since it would change ID)
-      const patch = {};
-      if (data.type !== undefined) patch.type = data.type;
-      if (data.dependencies !== undefined) patch.dependencies = data.dependencies;
-      if (data.consumers !== undefined) patch.consumers = data.consumers;
-      ecosystemStore.updateComponent(id, patch);
+    const component = this.graph.getComponent(id);
+    const newName = userComp && data.name !== undefined ? data.name.trim() : component.name;
+    const occupied = this.graph.getComponent(toComponentId(newName));
+    if ((occupied && occupied.id !== id) || this.graph.getAllComponents().some(other =>
+      other.id !== id && toComponentId(other.name) === toComponentId(newName))) {
+      throw Object.assign(new Error('Component name already exists.'), { status: 409 });
     }
+    getDatabase().transaction(() => {
+      this._reconcileReferences(component, data, newName);
+      ecosystemStore.updateComponent(id, { ...data, name: newName });
+    })();
 
     this._rebuildGraph();
     const comp = this.graph.getComponent(id);
     return comp ? comp.toJSON() : null;
+  }
+
+  // A canonical edge can be declared at either endpoint. Update both declarations
+  // in one transaction so removing or renaming an endpoint survives a rebuild.
+  _reconcileReferences(component, data, newName) {
+    for (const neighbor of this.graph.getAllComponents()) {
+      const patch = {};
+      for (const [field, inverse, metadata] of [
+        ['dependencies', 'consumers', 'declaredConsumers'],
+        ['consumers', 'dependencies', 'declaredDependencies']
+      ]) {
+        const original = neighbor.metadata[metadata] || [];
+        const includesNeighbor = data[field] === undefined || data[field].some(name =>
+          [neighbor.id, toComponentId(neighbor.name)].includes(toComponentId(name)));
+        const revised = original.flatMap(name => {
+          if (![component.id, toComponentId(component.name)].includes(toComponentId(name))) return [name];
+          return includesNeighbor ? [newName] : [];
+        });
+        if (revised.length !== original.length || revised.some((name, i) => name !== original[i])) {
+          patch[inverse] = revised;
+        }
+      }
+      if (Object.keys(patch).length) ecosystemStore.updateComponent(neighbor.id, patch);
+    }
   }
 
   /**
@@ -201,7 +256,10 @@ class DatasetService {
       throw err;
     }
 
-    ecosystemStore.deleteComponent(id);
+    getDatabase().transaction(() => {
+      this._reconcileReferences(this.graph.getComponent(id), { dependencies: [], consumers: [] });
+      ecosystemStore.deleteComponent(id);
+    })();
     this._rebuildGraph();
     return { deleted: true, id };
   }

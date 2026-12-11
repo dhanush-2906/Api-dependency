@@ -73,8 +73,14 @@ class AiExecutionService {
           res.affectedServices.forEach(srv => combinedAffectedServices.set(srv.id, srv));
         });
 
+        const roots = new Set(resolvedComponents.map(component => component.id));
+        for (const id of roots) {
+          allImpactedIds.delete(id);
+          combinedAffectedApps.delete(id);
+          combinedAffectedServices.delete(id);
+        }
         const totalNodes = graph.getAllComponents().length;
-        const blastPercent = totalNodes > 1 ? Math.round((allImpactedIds.size / (totalNodes - results.length)) * 100) : 0;
+        const blastPercent = totalNodes > roots.size ? Math.round((allImpactedIds.size / (totalNodes - roots.size)) * 100) : 0;
 
         return {
           type: 'READ',

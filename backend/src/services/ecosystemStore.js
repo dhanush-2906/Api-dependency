@@ -91,7 +91,7 @@ class EcosystemStore {
 
     // 2. Seed Updates
     const updateRows = stmts.getSeedUpdates.all();
-    const updates = {};
+    const updates = Object.create(null);
     for (const row of updateRows) {
       updates[row.id] = {};
       if (row.type !== null && row.type !== undefined) {

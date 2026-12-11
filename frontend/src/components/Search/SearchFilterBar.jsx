@@ -1,4 +1,4 @@
-import React, { useRef, useEffect } from 'react';
+import React, { useRef } from 'react';
 import { 
   Search, 
   Server, 
@@ -30,18 +30,6 @@ export default function SearchFilterBar({
 }) {
   const searchInputRef = useRef(null);
 
-  // Keyboard shortcut Ctrl+K / Cmd+K to focus search
-  useEffect(() => {
-    const handleKeyDown = (e) => {
-      if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
-        e.preventDefault();
-        searchInputRef.current?.focus();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
-
   const filtered = components.filter((c) => {
     const matchesQuery = c.name.toLowerCase().includes(searchQuery.toLowerCase());
     const matchesType = selectedType === 'ALL' || c.type === selectedType;
@@ -66,13 +54,14 @@ export default function SearchFilterBar({
   return (
     <aside className="discovery-sidebar">
       <div className="discovery-header">
+        <h2 className="panel-heading">Components <span>{components.length}</span></h2>
         <div className="search-container">
           <Search size={14} className="search-icon-pos" />
           <input
             ref={searchInputRef}
             type="text"
             className="search-input-field"
-            placeholder="Search topology..."
+            aria-label="Find components" placeholder="Find a component…"
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
           />
@@ -85,9 +74,7 @@ export default function SearchFilterBar({
             >
               <X size={12} />
             </button>
-          ) : (
-            <span className="search-shortcut-hint">Ctrl K</span>
-          )}
+          ) : null}
         </div>
 
         <div className="filter-pills-row">
@@ -95,6 +82,7 @@ export default function SearchFilterBar({
             <button
               key={type.id}
               className={`filter-pill ${selectedType === type.id ? 'active' : ''}`}
+              aria-pressed={selectedType === type.id}
               onClick={() => onTypeSelect(type.id)}
             >
               {type.label} ({getTypeCounts(type.id)})
@@ -124,7 +112,8 @@ export default function SearchFilterBar({
           filtered.map((comp) => {
             const isSelected = comp.id === selectedComponentId;
             return (
-              <div
+              <button
+                aria-pressed={isSelected}
                 key={comp.id}
                 className={`nav-item ${isSelected ? 'selected' : ''}`}
                 onClick={() => onSelectComponent(comp.id)}
@@ -139,7 +128,7 @@ export default function SearchFilterBar({
                 <span className={`nav-item-type-badge ${comp.type.toLowerCase()}`}>
                   {comp.type === 'SERVICE' ? 'API' : comp.type.substring(0, 3)}
                 </span>
-              </div>
+              </button>
             );
           })
         )}

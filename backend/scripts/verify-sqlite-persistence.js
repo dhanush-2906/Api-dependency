@@ -5,7 +5,10 @@
  */
 
 const path = require('path');
-const Database = require('better-sqlite3');
+const fs = require('node:fs');
+const os = require('node:os');
+const testDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dependency-restart-'));
+process.env.SQLITE_DB_PATH = path.join(testDir, 'ecosystem.db');
 const { initDatabase, closeDatabase, getDatabase } = require('../src/database/sqlite');
 const ecosystemStore = require('../src/services/ecosystemStore');
 const datasetService = require('../src/services/dataset.service');
@@ -78,11 +81,12 @@ async function verifyPersistenceLifecycle() {
   datasetService.deleteComponent('notification-hub');
   closeDatabase();
 
-  ecosystemStore.reset();
   datasetService.initialize();
   const compAfterDelete = datasetService.getGraph().getComponent('notification-hub');
   console.log(`✓ Exists after restart: ${!!compAfterDelete} (Expected: false)`);
   console.log(`✓ Component count: ${datasetService.getGraph().getAllComponents().length} (Expected: ${baselineCount})`);
+
+  if (compAfterDelete) throw new Error('Deleted component survived restart.');
 
   // Step 8: Reset Ecosystem Test
   console.log('\n[Step 8] Testing Reset Ecosystem with SQLite...');
@@ -101,5 +105,8 @@ async function verifyPersistenceLifecycle() {
 
 verifyPersistenceLifecycle().catch(err => {
   console.error('VERIFICATION ERROR:', err);
-  process.exit(1);
+  process.exitCode = 1;
+}).finally(() => {
+  closeDatabase();
+  fs.rmSync(testDir, { recursive: true, force: true });
 });

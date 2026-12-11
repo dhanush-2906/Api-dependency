@@ -25,6 +25,7 @@ export default function MutationToast({ toast, onDismiss }) {
 
   return (
     <div
+      role={isSuccess ? "status" : "alert"}
       className="mutation-toast"
       style={{
         opacity: visible ? 1 : 0,
@@ -40,7 +41,7 @@ export default function MutationToast({ toast, onDismiss }) {
       <span style={{ fontSize: '0.8rem', fontWeight: 500, color: 'var(--text-primary)', flex: 1 }}>
         {toast.message}
       </span>
-      <button className="btn-icon" onClick={() => { setVisible(false); setTimeout(onDismiss, 300); }}>
+      <button aria-label="Dismiss notification" className="btn-icon" onClick={() => { setVisible(false); setTimeout(onDismiss, 300); }}>
         <X size={12} />
       </button>
     </div>

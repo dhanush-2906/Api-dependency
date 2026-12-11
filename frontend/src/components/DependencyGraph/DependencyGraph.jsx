@@ -21,6 +21,7 @@ import {
 
 import CustomNode from './CustomNode';
 import PathExplorer, { findDependencyPath } from './PathExplorer';
+import EdgeEvidence, { evidenceLabel } from "./EdgeEvidence";
 import Legend from './Legend';
 import { getLayoutedElements } from '../../utils/layout';
 
@@ -46,6 +47,7 @@ function GraphInner({
   const [showMinimap, setShowMinimap] = useState(false);
 
   const [scope, setScope] = useState(() => !reviewChanges && window.innerWidth <= 600 ? 'focus' : 'all');
+  const [evidenceKey, setEvidenceKey] = useState(null);
   const [depth, setDepth] = useState(1);
   const [pathSource, setPathSource] = useState('');
   const [pathTarget, setPathTarget] = useState('');
@@ -184,8 +186,10 @@ function GraphInner({
         strokeWidth = 3;
       }
 
+      if (e.observed && edgeColor === '#475767') edgeColor = '#75baf4';
+
       if (e.change) {
-        edgeColor = e.change === 'added' ? '#9be6be' : '#f6a0a9';
+        edgeColor = { added: '#9be6be', removed: '#f6a0a9', evidence: '#75baf4' }[e.change];
         strokeWidth = 3;
       }
 
@@ -193,13 +197,15 @@ function GraphInner({
         id: edgeKey(e),
         source: e.source,
         target: e.target,
+        ariaLabel: evidenceLabel(e) + " relationship from " + e.source + " to " + e.target,
+        focusable: true,
         sourceHandle: layoutDirection === 'TB' ? 'bottom' : undefined,
         targetHandle: layoutDirection === 'TB' ? 'top' : undefined,
         animated,
         style: {
           stroke: edgeColor,
           strokeWidth,
-          strokeDasharray: e.change === "removed" ? "6 4" : undefined
+          strokeDasharray: e.change === "removed" || e.observedOnly ? "6 4" : undefined
         },
         markerEnd: {
           type: MarkerType.ArrowClosed,
@@ -245,6 +251,9 @@ function GraphInner({
   const explanation = mode !== 'NORMAL'
     ? impactData?.impactPaths?.find(item => item.targetId === selectedComponentId)
     : null;
+
+  const evidence = evidenceKey && graphData?.edges.find(edge => JSON.stringify([edge.source, edge.target]) === evidenceKey);
+  const nodeName = id => graphData.nodes.find(node => node.id === id)?.name || id;
 
   return (
     <section className="map-panel">
@@ -306,7 +315,10 @@ function GraphInner({
         nodeTypes={nodeTypes}
         onNodesChange={onNodesChange}
         onEdgesChange={onEdgesChange}
-        onNodeClick={onNodeClick}
+        onNodeClick={(event, node) => { setEvidenceKey(null); onNodeClick(event, node); }}
+        onEdgeClick={(_, edge) => setEvidenceKey(edge.id)}
+        onSelectionChange={({ edges: selected }) => { if (selected.length) setEvidenceKey(selected[0].id); }}
+        onPaneClick={() => setEvidenceKey(null)}
         fitView
         fitViewOptions={{ padding: 0.2 }}
         minZoom={0.2}
@@ -337,11 +349,13 @@ function GraphInner({
       </ReactFlow>
 
       </div>
+      {evidence && <EdgeEvidence edge={evidence} source={nodeName(evidence.source)} target={nodeName(evidence.target)}
+        onClose={() => setEvidenceKey(null)} />}
       {explanation && <div className="graph-explanation" role="status">
         <strong>Why this component is affected</strong>
         <span>{explanation.nodeNames.join(' → ')}</span>
       </div>}
-      <details className="map-legend"><summary>Map legend</summary><Legend mode={mode} /></details>
+      <details className="map-legend"><summary>Map legend</summary><Legend mode={mode} showEvidence={mode === "NORMAL" && graphData?.edges.some(edge => edge.observed)} /></details>
     </section>
   );
 }

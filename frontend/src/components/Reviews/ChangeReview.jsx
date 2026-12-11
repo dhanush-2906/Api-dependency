@@ -1,11 +1,16 @@
 import React, { useEffect, useState } from 'react';
 import { Download, GitCompareArrows, Link2, X } from 'lucide-react';
 import Dialog from '../Dialog/Dialog';
+import ContractReview from './ContractReview';
+import TelemetryImport from './TelemetryImport';
+import { downloadMarkdown } from './download';
+import IncidentInvestigation from "./IncidentInvestigation";
 import DraftEditor from './DraftEditor';
 import ReviewResults from './ReviewResults';
 import { reviewRequest } from '../../services/api';
 
 export default function ChangeReview({ initial, onClose, onApply }) {
+  const [tool, setTool] = useState("topology");
   const [versions, setVersions] = useState([]);
   const [base, setBase] = useState(initial.base);
   const [proposed, setProposed] = useState(initial.proposed);
@@ -123,14 +128,15 @@ export default function ChangeReview({ initial, onClose, onApply }) {
     setNotice('Review link copied. Workspace access is required.');
   });
 
-  function download() {
-    const url = URL.createObjectURL(new Blob([result.markdown], { type: 'text/markdown' }));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = 'dependency-change-review.md';
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }
+  const openTraceSnapshot = async (sourceId, version) => {
+    await refreshVersions();
+    await compare(sourceId, version.id);
+    setBase(sourceId);
+    setProposed(version.id);
+    setNotice('Trace snapshot saved.');
+    setError('');
+    setTool('topology');
+  };
 
   const choices = <>
     <option value="">Choose a version</option><option value="live">Live workspace</option>
@@ -141,6 +147,14 @@ export default function ChangeReview({ initial, onClose, onApply }) {
   return <Dialog label="Change review" onClose={onClose}>
     <div className="review-shell">
       <header className="review-title"><div><GitCompareArrows size={21} /><h2>Change review</h2></div><button className="btn-icon" aria-label="Close review" onClick={onClose}><X /></button></header>
+      <nav className="review-filters" aria-label="Review tools">
+        {[['topology', 'Topology'], ['contracts', 'OpenAPI'], ['telemetry', 'Telemetry'], ['incidents', 'Incidents']].map(([id, label]) =>
+          <button key={id} className="btn btn-secondary" aria-pressed={tool === id} onClick={() => setTool(id)}>{label}</button>)}
+      </nav>
+      {tool === 'contracts' && <ContractReview versions={versions} />}
+      {tool === 'telemetry' && <TelemetryImport versions={versions} initialSource={base} onSave={openTraceSnapshot} />}
+      {tool === 'incidents' && <IncidentInvestigation versions={versions} />}
+      {tool === 'topology' && <>
       <div className="review-grid review-setup">
         <label>Baseline<select value={base} onChange={event => setBase(event.target.value)}>{choices}</select></label>
         <label>Proposed<select value={proposed} onChange={event => setProposed(event.target.value)}>{choices}</select></label>
@@ -167,7 +181,7 @@ export default function ChangeReview({ initial, onClose, onApply }) {
       {notice && <p className="review-notice" role="status">{notice}</p>}
       {matches && <>
         <div className="review-actions">
-          <button className="btn btn-secondary" onClick={download}><Download size={15} /> Markdown report</button>
+          <button className="btn btn-secondary" onClick={() => downloadMarkdown(result.markdown, 'dependency-change-review.md')}><Download size={15} /> Markdown report</button>
           {result.base.kind === 'snapshot' && result.proposed.kind === 'snapshot' &&
             <button className="btn btn-secondary" disabled={busy} onClick={share}><Link2 size={15} /> Copy review link</button>}
           {result.proposed.kind !== 'live' && (result.base.revision === result.liveRevision
@@ -194,6 +208,7 @@ export default function ChangeReview({ initial, onClose, onApply }) {
               <strong>{item.decision}</strong> <small>{new Date(item.createdAt).toLocaleString()}</small><p>{item.note}</p>
             </article>)}
           </section>}
+      </>}
       </>}
     </div>
   </Dialog>;

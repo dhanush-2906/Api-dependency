@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { ReactFlowProvider } from '@xyflow/react';
 import DependencyGraph from '../DependencyGraph/DependencyGraph';
+import { evidenceLabel } from '../DependencyGraph/EdgeEvidence';
 
 function Exposure({ title, groups }) {
   return <section className="review-exposure">
@@ -31,10 +32,12 @@ export default function ReviewResults({ result }) {
       for (const node of list) statuses[node.id] = status;
     }
     const added = new Set(diff.addedEdges.map(edge => JSON.stringify([edge.source, edge.target])));
+    const evidence = new Set(diff.changedEvidence.map(edge => JSON.stringify([edge.source, edge.target])));
     const edges = [...proposed.graph.edges, ...diff.removedEdges].map(edge => ({
       ...edge,
       id: JSON.stringify([edge.source, edge.target]),
-      change: diff.removedEdges.includes(edge) ? 'removed' : added.has(JSON.stringify([edge.source, edge.target])) ? 'added' : undefined
+      change: diff.removedEdges.includes(edge) ? 'removed' : added.has(JSON.stringify([edge.source, edge.target])) ? 'added' :
+        evidence.has(JSON.stringify([edge.source, edge.target])) ? 'evidence' : undefined
     }));
     return { graph: { nodes, edges }, changes: statuses };
   }, [result]);
@@ -49,15 +52,15 @@ export default function ReviewResults({ result }) {
         <button className="btn btn-secondary" onClick={() => setView(view === 'map' ? 'table' : 'map')}>{view === 'map' ? 'View change table' : 'View map'}</button>
       </div>
       {view === 'map' ? <>
-        <div className="review-key"><span data-change="added">Added</span><span data-change="removed">Removed</span><span data-change="edited">Edited component</span></div>
+        <div className="review-key"><span data-change="added">Added</span><span data-change="removed">Removed</span><span data-change="edited">Edited component</span><span data-change="evidence">Updated evidence</span></div>
         <div className="review-graph"><ReactFlowProvider><DependencyGraph graphData={graph} reviewChanges={changes}
           mode="NORMAL" layoutDirection={layout} onToggleLayout={() => setLayout(layout === 'LR' ? 'TB' : 'LR')} /></ReactFlowProvider></div>
       </> : <div className="review-table"><table>
         <thead><tr><th>Change</th><th>Component or relationship</th><th>Source</th></tr></thead>
         <tbody>
           {Object.entries(changes).map(([id, status]) => <tr key={id}><td data-change={status}>{status}</td><td>{names.get(id)}</td><td>{graph.nodes.find(node => node.id === id).sourceFile || 'Workspace'}</td></tr>)}
-          {changedEdges.map(edge => <tr key={edge.id}><td data-change={edge.change}>{edge.change}</td>
-            <td>{names.get(edge.source)} → {names.get(edge.target)}{cyclic.has(edge.id) && <strong> · New cycle</strong>}</td><td>{edge.declaredIn?.filter(Boolean).join(', ') || 'Workspace'}</td></tr>)}
+          {changedEdges.map(edge => <tr key={edge.id}><td data-change={edge.change}>{edge.change === "evidence" ? "Updated evidence" : edge.change}</td>
+            <td>{names.get(edge.source)} → {names.get(edge.target)}{cyclic.has(edge.id) && <strong> · New cycle</strong>}</td><td>{evidenceLabel(edge)}{edge.declaredIn?.some(Boolean) && ' · ' + edge.declaredIn.filter(Boolean).join(', ')}</td></tr>)}
           {!changedEdges.length && !Object.keys(changes).length && <tr><td colSpan={3}>No topology changes.</td></tr>}
         </tbody>
       </table></div>}

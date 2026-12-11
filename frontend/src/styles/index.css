@@ -2699,3 +2699,30 @@ button.overview-card:hover { background:var(--bg-surface-raised); border-color:#
 .review-note small { margin-left:5px; color:var(--text-muted) }
 .review-note p { margin-top:4px; white-space:pre-wrap }
 .graph-explanation { display:grid; gap:4px; padding:9px 14px; background:#322c24; color:#ffdaaa; font-size:12px; border-top:1px solid var(--border-default) }
+
+.review-tool, .review-tool-result { display:grid; gap:14px; min-width:0 }
+.review-tool-intro h3 { margin-bottom:5px }
+.review-tool-intro p, .review-muted, .contract-finding p, .contract-finding small { color:var(--text-secondary); font-size:13px }
+.review-filters { display:flex; flex-wrap:wrap; gap:8px; align-items:center }
+.review-filters button[aria-pressed="true"] { background:#263c34; color:#b6f4cc; border-color:#52886d }
+.contract-findings { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(270px,100%),1fr)); gap:8px; max-height:52vh; overflow:auto }
+.contract-finding { display:grid; gap:5px; padding:11px 12px; align-content:start; border:1px solid var(--border-default); border-radius:8px; overflow-wrap:anywhere }
+.finding-meta { display:flex; gap:7px; align-items:baseline; flex-wrap:wrap; font-size:12px }
+.finding-meta [data-severity="breaking"] { color:#ffacb6 }
+.finding-meta [data-severity="review"] { color:#ffd094 }
+.finding-meta [data-severity="notice"] { color:#a9dec4 }
+.telemetry-stat { display:grid; gap:3px; padding:9px; border:1px solid var(--border-default); border-radius:7px; background:var(--bg-surface-raised); flex:1 1 95px }
+.telemetry-stat strong { color:var(--brand-primary); font-size:18px }
+.telemetry-stat span { color:var(--text-secondary); font-size:12px }
+[data-change="evidence"] { color:#75baf4 }
+.graph-evidence { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:5px 10px; padding:9px 14px; font-size:12px; background:var(--bg-surface); border-top:1px solid var(--border-default) }
+.graph-evidence > div { display:grid; gap:3px }
+.graph-evidence p, .graph-evidence details { grid-column:1 / -1; color:var(--text-secondary) }
+.graph-evidence ul { padding:4px 0 4px 17px; max-height:110px; overflow:auto }
+.incident-candidate { border:1px solid var(--border-default); border-radius:7px; padding:9px 11px; font-size:13px }
+.incident-candidate summary { cursor:pointer }
+.incident-candidate span { color:var(--text-secondary); margin-left:7px }
+.incident-candidate div { margin:8px 0 0 14px }
+.incident-candidate small { color:var(--text-secondary); display:block; margin-top:4px }
+.legend-evidence-line { width:15px; border-top:2px solid #75baf4 }
+.legend-evidence-line.dashed { border-top-style:dashed }

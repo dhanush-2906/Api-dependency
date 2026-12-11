@@ -3,6 +3,12 @@ const versions = require('../reviews/store');
 const { compareGraphs, markdown } = require('../reviews/compare');
 const { importManifests, requireInput } = require('../reviews/topology');
 
+const { compareContracts } = require('../reviews/contracts');
+const { contractMarkdown, testCheck } = require('../reviews/contractReport');
+const { importTelemetry, annotateConsumers } = require('../reviews/telemetry');
+
+const { investigate } = require('../reviews/investigation');
+
 const router = express.Router();
 const route = handler => (req, res, next) => {
   try {
@@ -27,6 +33,29 @@ router.post('/imports', route(req => {
   const graph = importManifests(req.body.files);
   if (req.body.name !== undefined) return versions.save(req.body.name, 'snapshot', graph);
   return graph;
+}));
+router.post('/contracts', route(req => {
+  const { baseline, proposed, topologyId, providerId } = req.body;
+  const report = compareContracts(baseline, proposed);
+  if (providerId) {
+    const topology = versions.read(topologyId || 'live');
+    report.usage = annotateConsumers(report, topology.graph, providerId);
+    report.usage.version = topology.name;
+  }
+  return { ...report, findings: report.findings.map(item => ({ ...item, testCheck: testCheck(item) })), markdown: contractMarkdown(report) };
+}));
+router.post('/telemetry', route(req => {
+  const source = versions.read(req.body.sourceId || 'live');
+  if (req.body.name !== undefined && req.body.revision !== source.revision) {
+    throw Object.assign(new Error('The baseline changed. Preview the trace import again.'), { status: 409 });
+  }
+  const { graph, summary, sample } = importTelemetry(req.body.files, source.graph);
+  if (req.body.name !== undefined) return versions.save(req.body.name, 'snapshot', graph);
+  return { graph, summary, sample, revision: source.revision };
+}));
+router.post('/investigate', route(req => {
+  const version = versions.read(req.body.sourceId || 'live');
+  return { version: version.name, ...investigate(version.graph, req.body.targets) };
 }));
 router.post('/apply/:id', route(req => versions.apply(req.params.id, req.body.liveRevision, req.body.versionRevision)));
 router.post('/notes', route(req =>

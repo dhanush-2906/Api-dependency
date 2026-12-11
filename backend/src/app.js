@@ -22,7 +22,8 @@ app.disable('x-powered-by');
 
 app.use(require('./workspaceAccess')(process.env.WORKSPACE_PASSWORD, process.env.NODE_ENV === 'production'));
 if (process.env.NODE_ENV !== 'production' && !process.env.WORKSPACE_PASSWORD) app.use(cors());
-app.use('/api/reviews/imports', express.json({ limit: '2mb' }));
+app.use(['/api/reviews/imports', '/api/reviews/contracts'], express.json({ limit: '2mb' }));
+app.use('/api/reviews/telemetry', express.json({ limit: '10mb' }));
 app.use(express.json());
 
 // API Routes

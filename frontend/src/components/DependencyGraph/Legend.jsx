@@ -1,6 +1,6 @@
 import React from 'react';
 
-export default function Legend({ mode }) {
+export default function Legend({ mode, showEvidence }) {
   return (
     <div className="floating-graph-legend">
       <span className="legend-section-title">Ecosystem Topology</span>
@@ -22,6 +22,11 @@ export default function Legend({ mode }) {
           <span>Gateway</span>
         </div>
       </div>
+
+      {showEvidence && <div className="legend-grid-items">
+        <div className="legend-item-row"><span className="legend-evidence-line" /> Trace evidence</div>
+        <div className="legend-item-row"><span className="legend-evidence-line dashed" /> Observed only</div>
+      </div>}
 
       {mode === 'FAILURE_SIMULATION' && (
         <>

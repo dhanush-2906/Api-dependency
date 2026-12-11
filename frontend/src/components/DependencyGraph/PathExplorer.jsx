@@ -1,4 +1,5 @@
 import React from 'react';
+import { evidenceLabel } from './EdgeEvidence';
 
 export function findDependencyPath(graph, source, target) {
   if (!graph || !source || !target || source === target) return [];
@@ -33,7 +34,7 @@ export default function PathExplorer({ nodes, source, target, onSource, onTarget
     {hasSelection && (path.length ? (
       <details>
         <summary>{[names.get(source), ...path.map(edge => names.get(edge.target))].join(' → ')}</summary>
-        <ul>{path.map(edge => <li key={JSON.stringify([edge.source, edge.target])}>{names.get(edge.source)} → {names.get(edge.target)} · {edge.declaredIn?.filter(Boolean).join(', ') || 'Workspace'}</li>)}</ul>
+        <ul>{path.map(edge => <li key={JSON.stringify([edge.source, edge.target])}>{names.get(edge.source)} → {names.get(edge.target)} · {evidenceLabel(edge)}{!edge.observedOnly && ' · ' + (edge.declaredIn?.filter(Boolean).join(', ') || 'Workspace')}</li>)}</ul>
       </details>
     ) : <p role="status">{source === target ? 'Choose two different components.' : 'No directed path connects those components.'}</p>)}
   </div>;

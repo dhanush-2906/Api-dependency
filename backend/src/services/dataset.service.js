@@ -124,6 +124,10 @@ class DatasetService {
         if (original) {
           edge.declaredIn = original.declaredIn || edge.declaredIn;
           edge.origins = original.origins || edge.origins;
+          if (original.observed) {
+            edge.observed = original.observed;
+            edge.observedOnly = original.observedOnly;
+          }
         }
       }
     }
@@ -136,6 +140,7 @@ class DatasetService {
       serviceName: node.name,
       type: node.type,
       ownership: node.metadata?.ownership,
+      observedService: node.metadata?.observedService,
       filename: node.sourceFile,
       dependencies: [],
       consumers: []

@@ -137,4 +137,4 @@ function editDraft(graph, edit) {
   return validateGraph({ nodes: [...nodes.values()], edges });
 }
 
-module.exports = { edgeKey, requireInput, text, types, importManifests, editDraft };
+module.exports = { edgeKey, requireInput, text, types, importManifests, editDraft, validateGraph };

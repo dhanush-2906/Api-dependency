@@ -61,3 +61,25 @@ The **Topology review** GitHub Actions check compares the PR merge base with the
 ```sh
 node backend/scripts/review-topology.js path/to/baseline path/to/proposed
 ```
+
+### OpenAPI contract checks
+
+Open **Change review → OpenAPI** and upload baseline and proposed OpenAPI 3.0 or 3.1 specifications in YAML or JSON. The checker detects removed operations and response fields, newly required request inputs, incompatible types and enums, and removed media types or success responses. It also flags security changes and deprecations for review. The results include a Markdown report and suggested verification steps.
+
+Local references are resolved within each file. External references and advanced schema constraints can require manual review. Choose a topology and API provider to match changed operations against imported trace routes. Topology consumers are listed as review candidates separately from callers observed on a specific operation.
+
+Run the same checks in CI with:
+
+```sh
+node backend/scripts/review-contract.js baseline.yaml proposed.yaml --fail-on-breaking
+```
+
+The command writes Markdown to standard output. With `--fail-on-breaking`, it exits with code 1 when it detects a breaking finding. Invalid inputs exit with code 2.
+
+### Telemetry import and incident investigation
+
+Open **Change review → Telemetry** and select a baseline topology and one or more OTLP JSON trace exports containing `resourceSpans`. Each side of a cross-service call needs a matching trace and parent span, plus a `service.name` resource attribute. A `service.namespace`, when present, qualifies the service identity. The importer pairs client/server spans and explicitly linked producer/consumer spans. It shows unmatched spans and deduplicates repeated trace/span IDs.
+
+The preview separates observed-only links, corroborated manifest links, and manifest links without a match in the sample. Save a trace snapshot to compare the overlay before applying it. Only aggregated relationship evidence is saved, including call counts, error counts, sample times, and HTTP route templates when available. Evidence imported for a relationship describes that sample. A later import replaces evidence for matched relationships and retains older evidence for other links.
+
+Select an edge to inspect its provenance and observed HTTP operations. Dashed edges on the live map represent observed-only relationships. In **Change review → Incidents**, select one or more affected components and a topology version to rank common upstream providers and see the paths and trace signals behind the ranking.

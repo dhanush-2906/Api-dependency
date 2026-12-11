@@ -5,9 +5,11 @@ const index = (items, key) => new Map(items.map(item => [key(item), item]));
 const ownership = node => node.metadata?.ownership || {};
 const details = node => [node.name, node.type, ...['owner', 'repository', 'runbook', 'tests'].map(key => ownership(node)[key] ?? '')];
 
+const evidence = edge => JSON.stringify([Boolean(edge.observedOnly), edge.observed ?? null]);
+
 function revision(graph) {
   const nodes = graph.nodes.map(node => [node.id, ...details(node)]).sort();
-  const edges = graph.edges.map(edgeKey).sort();
+  const edges = graph.edges.map(edge => [edgeKey(edge), evidence(edge)]).sort(([left], [right]) => left.localeCompare(right));
   return createHash('sha256').update(JSON.stringify([nodes, edges])).digest('hex');
 }
 
@@ -102,6 +104,10 @@ function compareGraphs(base, proposed) {
   });
   const addedEdges = proposed.edges.filter(edge => !baselineEdges.has(edgeKey(edge)));
   const removedEdges = base.edges.filter(edge => !proposedEdges.has(edgeKey(edge)));
+  const changedEvidence = proposed.edges.filter(edge => {
+    const prior = baselineEdges.get(edgeKey(edge));
+    return prior && evidence(prior) !== evidence(edge);
+  });
   const beforeLinks = adjacency(base);
   const afterLinks = adjacency(proposed);
   const checked = new Map();
@@ -112,7 +118,7 @@ function compareGraphs(base, proposed) {
     return checked.get(edge.target).has(edge.source);
   });
   return {
-    addedNodes, removedNodes, changedNodes, addedEdges, removedEdges, introducedCycles,
+    addedNodes, removedNodes, changedNodes, addedEdges, removedEdges, introducedCycles, changedEvidence,
     newlyExposed: exposure(base, proposed, addedEdges),
     noLongerExposed: exposure(proposed, base, removedEdges),
     blastRadiusChanges: blastRadiusChanges(base, proposed, beforeLinks, afterLinks),
@@ -129,7 +135,7 @@ function markdown(report, base, proposed) {
     '| Components added | Removed | Edited | Relationships added | Removed |',
     '| ---: | ---: | ---: | ---: | ---: |',
     '| ' + [report.addedNodes.length, report.removedNodes.length, report.changedNodes.length, report.addedEdges.length, report.removedEdges.length].join(' | ') + ' |',
-    '', 'Exposure is based on declared topology and describes potential impact.', ''
+    '', 'Exposure is estimated from relationships in the selected topologies, including trace observations when available.', ''
   ];
   for (const [heading, groups] of [['New potential exposure', report.newlyExposed], ['Removed potential exposure', report.noLongerExposed]]) {
     lines.push('## ' + heading, '');
@@ -155,7 +161,8 @@ function markdown(report, base, proposed) {
     ...report.addedNodes.map(node => '- Added component: ' + escape(node.name)),
     ...report.removedNodes.map(node => '- Removed component: ' + escape(node.name)),
     ...report.changedNodes.map(({ before, after }) => '- Edited component: ' + escape(before.name) + ' → ' + escape(after.name)),
-    ...report.addedEdges.map(edge => '- Added relationship: ' + relationship(edge)),
+    ...report.addedEdges.map(edge => '- Added relationship: ' + relationship(edge) + (edge.observedOnly ? ' (observed only)' : '')),
+    ...report.changedEvidence.map(edge => '- Updated evidence: ' + relationship(edge)),
     ...report.removedEdges.map(edge => '- Removed relationship: ' + relationship(edge)));
   if (report.introducedCycles.length) lines.push('', '## New dependency cycles', '',
     ...report.introducedCycles.map(edge => '- A cycle includes ' + relationship(edge)));

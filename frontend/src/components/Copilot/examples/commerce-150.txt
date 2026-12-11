@@ -1,0 +1,99 @@
+Storefront depends on Catalog API, Search API and Account API.
+Catalog API depends on Product API, Category API and Pricing API.
+Search API depends on Index Worker, Autocomplete API and Ranking API.
+Product API depends on Product DB, Pricing API and Category API.
+Category API depends on Category DB.
+Pricing API depends on Pricing DB.
+Index Worker depends on Search Index and Product DB.
+Autocomplete API depends on Suggestion Cache and Search Index.
+Ranking API depends on Ranking Store and Search Index.
+
+Customer Portal depends on Account API and Identity API.
+Account API depends on Profile API, Address API, Preference API and Identity API.
+Identity API depends on Login API, Session API, Token API and Profile API.
+Profile API depends on Profile DB.
+Address API depends on Address DB.
+Preference API depends on Preference DB and Notification API.
+Login API depends on Identity DB, Session API and Token API.
+Session API depends on Session Cache and Token API.
+Token API depends on Signing Key Store.
+
+Checkout UI depends on Cart API, Order API, Coupon API and Cart Worker.
+Cart API depends on Cart Worker, Coupon API and Cart Pricing API.
+Order API depends on Order Worker, Order Status API, Order History API and Payment API.
+Cart Worker depends on Cart DB and Cart Pricing API.
+Coupon API depends on Coupon DB.
+Cart Pricing API depends on Cart Quote Cache.
+Order Worker depends on Order DB and Order Status API.
+Order Status API depends on Order Status Cache.
+Order History API depends on Order Archive and Order DB.
+
+Payment Gateway depends on Payment API, Settlement API, Authorization API and Refund API.
+Payment API depends on Authorization API, Refund API and Payment Risk API.
+Settlement API depends on Settlement Worker, Reconciliation API and Payment Ledger API.
+Authorization API depends on Processor Adapter and Payment Risk API.
+Refund API depends on Refund DB.
+Payment Risk API depends on Risk Rules DB.
+Settlement Worker depends on Settlement DB and Payment Ledger API.
+Reconciliation API depends on Reconciliation Store and Payment Ledger API.
+Payment Ledger API depends on Ledger DB and Ingestion API.
+
+Warehouse Portal depends on Inventory API and Replenishment API.
+Inventory API depends on Stock API, Reservation API, Availability API, Supplier API and Order API.
+Replenishment API depends on Purchase Order API, Supplier API and Receiving API.
+Stock API depends on Stock DB and Reservation API.
+Reservation API depends on Reservation DB.
+Availability API depends on Availability Cache and Stock API.
+Purchase Order API depends on Purchase Order DB and Supplier API.
+Supplier API depends on Supplier DB.
+Receiving API depends on Receiving DB and Stock API.
+
+Shipping Portal depends on Fulfillment API, Delivery API and Tracking API.
+Fulfillment API depends on Picking API, Packing API, Dispatch API and Inventory API.
+Delivery API depends on Carrier API, Tracking API and Proof of Delivery API.
+Picking API depends on Pick Queue and Packing API.
+Packing API depends on Packing DB and Dispatch API.
+Dispatch API depends on Dispatch Queue and Carrier API.
+Carrier API depends on Carrier Adapter.
+Tracking API depends on Tracking DB and Carrier API.
+Proof of Delivery API depends on Delivery Document Store.
+
+Returns Portal depends on Returns API, Reverse Logistics API and Return Status API.
+Returns API depends on Return Eligibility API, Return Request API and Return Status API.
+Reverse Logistics API depends on Label API, Inspection API and Restock API.
+Return Eligibility API depends on Return Policy DB.
+Return Request API depends on Return Case DB, Return Eligibility API, Return Status API and Refund API.
+Return Status API depends on Return Status Cache.
+Label API depends on Label Store and Return Request API.
+Inspection API depends on Inspection DB.
+Restock API depends on Restock Queue and Inspection API.
+
+Support Console depends on Case API, Agent API and Knowledge API.
+Case API depends on Ticket API, Conversation API and Case Search API.
+Agent API depends on Agent Routing API, Knowledge API and Quality Review API.
+Ticket API depends on Ticket DB, Conversation API and Returns API.
+Conversation API depends on Conversation DB and Ticket API.
+Case Search API depends on Case Search Index and Ticket DB.
+Agent Routing API depends on Agent Directory and Knowledge API.
+Knowledge API depends on Knowledge Store.
+Quality Review API depends on Quality Review DB.
+
+Messaging Gateway depends on Notification API, Campaign API, Email API and SMS API.
+Notification API depends on Email API, SMS API, Push API and Tracking API.
+Campaign API depends on Campaign Scheduler, Audience API and Template API.
+Email API depends on Email Provider and Template API.
+SMS API depends on SMS Provider.
+Push API depends on Push Provider and Template API.
+Campaign Scheduler depends on Campaign Queue and Audience API.
+Audience API depends on Audience DB.
+Template API depends on Template DB.
+
+Analytics Dashboard depends on Reporting API, Ingestion API and Sales Report API.
+Reporting API depends on Sales Report API, Operations Report API and Customer Report API.
+Ingestion API depends on Event Collector, Stream Processing API and Retention API.
+Sales Report API depends on Sales Mart and Event Warehouse.
+Operations Report API depends on Operations Mart, Event Warehouse and Case API.
+Customer Report API depends on Customer Mart and Event Warehouse.
+Event Collector depends on Event Queue.
+Stream Processing API depends on Event Warehouse and Event Queue.
+Retention API depends on Retention Policy DB.

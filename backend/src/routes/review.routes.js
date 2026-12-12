@@ -9,6 +9,7 @@ const { importTelemetry, annotateConsumers } = require('../reviews/telemetry');
 
 const { importKubernetes } = require('../reviews/kubernetes');
 const { investigate } = require('../reviews/investigation');
+const { topologySyncStatus } = require('../reviews/sync');
 
 const audit = require('../accounts/audit');
 const { requireRole } = require('../workspaceAccess');
@@ -26,6 +27,7 @@ const route = handler => (req, res, next) => {
 
 router.get('/versions', route(() => versions.list()));
 router.get('/versions/:id', route(req => versions.read(req.params.id)));
+router.get('/sync', route(topologySyncStatus));
 router.post('/snapshots', editor, route(req => {
   const source = versions.read(req.body.sourceId || 'live');
   if (req.body.revision && req.body.revision !== source.revision) {

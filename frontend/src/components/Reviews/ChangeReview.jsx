@@ -3,6 +3,7 @@ import { Download, GitCompareArrows, Link2, X } from 'lucide-react';
 import Dialog from '../Dialog/Dialog';
 import ContractReview from './ContractReview';
 import TelemetryImport from './TelemetryImport';
+import TopologySync from './TopologySync';
 import { downloadMarkdown } from './download';
 import IncidentInvestigation from "./IncidentInvestigation";
 import DraftEditor from './DraftEditor';
@@ -151,11 +152,21 @@ export default function ChangeReview({ initial, onClose, onApply, canEdit }) {
     <div className="review-shell">
       <header className="review-title"><div><GitCompareArrows size={21} /><h2>Change review</h2></div><button className="btn-icon" aria-label="Close review" onClick={onClose}><X /></button></header>
       <nav className="review-filters" aria-label="Review tools">
-        {[['topology', 'Topology'], ['contracts', 'OpenAPI'], ['telemetry', 'Telemetry'], ['incidents', 'Incidents']].map(([id, label]) =>
+        {[['topology', 'Topology'], ['contracts', 'OpenAPI'], ['telemetry', 'Telemetry'], ['sync', 'Sync'], ['incidents', 'Incidents']].map(([id, label]) =>
           <button key={id} className="btn btn-secondary" aria-pressed={tool === id} onClick={() => setTool(id)}>{label}</button>)}
       </nav>
       {tool === 'contracts' && <ContractReview versions={versions} />}
       {tool === 'telemetry' && <TelemetryImport canEdit={canEdit} versions={versions} initialSource={base} onSave={openTraceSnapshot} />}
+      {tool === 'sync' && <>
+        <TopologySync busy={busy} onReview={(before, after) => run(async () => {
+          await refreshVersions();
+          await compare(before, after);
+          setBase(before);
+          setProposed(after);
+          setTool('topology');
+        })} />
+        {error && <p className="review-error" role="alert">{error}</p>}
+      </>}
       {tool === 'incidents' && <IncidentInvestigation versions={versions} />}
       {tool === 'topology' && <>
       <div className="review-grid review-setup">

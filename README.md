@@ -135,6 +135,14 @@ The preview separates observed-only links, corroborated manifest links, and mani
 
 Select an edge to inspect its provenance and observed HTTP operations. Dashed edges on the live map represent observed-only relationships. In **Change review → Incidents**, select one or more affected components and a topology version to rank common upstream providers and see the paths and trace signals behind the ranking.
 
+### Scheduled topology updates
+
+Set `TOPOLOGY_SYNC_DIR` to an operator-managed directory on the server. Publish rendered YAML exports under its `kubernetes/` subdirectory and sanitized OTLP JSON exports under `telemetry/`. Each folder is a current export batch. Write exports to a temporary location and rename the completed files into place. The worker reads regular files immediately inside each subdirectory and accepts up to 8 MiB per source batch.
+
+The worker starts with the server. Set `TOPOLOGY_SYNC_INTERVAL_SECONDS` from 15 to 86,400 seconds. The default is 300 seconds. An unchanged export and baseline reuse their existing snapshots. A Kubernetes snapshot is compared with the preceding Kubernetes snapshot. A trace snapshot overlays the current live topology and saves that baseline for review. Scheduled imports leave the live revision intact.
+
+Open **Change review → Sync** to see the last check, last successful import, newest observed call, and available comparisons. An invalid or absent export leaves the previous successful snapshot available. An unmatched declaration counts as a gap in the trace sample.
+
 ### Dependency criticality and fallback modeling
 
 In a what-if draft, choose **Edit dependency policy** to mark a relationship as required, optional, or part of a fallback group. Providers in the same fallback group for one consumer can substitute for each other. A required provider outage makes the consumer unavailable. An optional provider outage degrades it. A fallback group makes the consumer unavailable when all its providers fail. Existing relationships default to required.

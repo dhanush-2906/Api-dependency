@@ -141,6 +141,19 @@ function initDatabase(dbPath = config.sqliteDbPath) {
 
     CREATE INDEX IF NOT EXISTS idx_review_notes_pair ON topology_review_notes(base_id, proposed_id, id);
 
+    CREATE TABLE IF NOT EXISTS topology_sync_state (
+      source TEXT PRIMARY KEY,
+      status TEXT NOT NULL,
+      input_hash TEXT,
+      live_revision TEXT,
+      baseline_id TEXT REFERENCES topology_versions(id),
+      snapshot_id TEXT REFERENCES topology_versions(id),
+      checked_at TEXT NOT NULL,
+      imported_at TEXT,
+      details TEXT,
+      error TEXT
+    );
+
     CREATE TABLE IF NOT EXISTS active_topology (
       id INTEGER PRIMARY KEY CHECK (id = 1),
       graph TEXT NOT NULL

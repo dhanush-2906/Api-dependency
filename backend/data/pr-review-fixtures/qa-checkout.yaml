@@ -2,4 +2,4 @@ service: QA Checkout
 type: APPLICATION
 owner: QA Checkout
 tests: qa-checkout-orders
-dependencies: [QA Order API]
+dependencies: [QA Order API, QA Fulfillment API]

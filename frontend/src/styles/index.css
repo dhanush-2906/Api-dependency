@@ -2756,6 +2756,12 @@ button.overview-card:hover { background:var(--bg-surface-raised); border-color:#
 .copilot-mode button[aria-pressed="true"] { background:#29473b; color:#c6f3d7 }
 .copilot-graph-builder { min-height:0; overflow:auto; padding:12px; display:grid; gap:12px; font-size:13px }
 .copilot-graph-builder .review-draft { font-size:13px }
+.copilot-examples { min-width:0; padding:0; border:0; margin:0 }
+.copilot-examples legend { padding:0; margin-bottom:6px; font-weight:600; color:var(--text-primary) }
+.copilot-example-options { display:flex; flex-wrap:wrap; gap:8px }
+.copilot-example { flex:1 0 128px; min-height:46px; display:grid; gap:2px; text-align:left; justify-items:start }
+.copilot-example span { font-size:11px; font-weight:400; color:var(--text-secondary) }
+.copilot-example[aria-pressed="true"] { border-color:var(--border-focus); background:var(--bg-surface-elevated); color:var(--text-primary) }
 .copilot-graph-builder label { display:grid; gap:5px }
 .copilot-graph-builder textarea, .copilot-graph-builder input { font:inherit; padding:7px; border:1px solid var(--border-default); border-radius:6px; background:var(--bg-app); color:var(--text-primary); width:100% }
 .copilot-graph-builder ul { padding:5px 17px }

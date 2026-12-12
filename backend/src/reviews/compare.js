@@ -189,6 +189,19 @@ function compareGraphs(base, proposed) {
   };
 }
 
+function changedComponentIds(report) {
+  return new Set([
+    ...report.addedNodes.map(node => node.id),
+    ...report.removedNodes.map(node => node.id),
+    ...report.changedNodes.map(entry => entry.after.id),
+    ...report.blastRadiusChanges.map(entry => entry.node.id),
+    ...report.newlyExposed.map(entry => entry.application.id),
+    ...report.noLongerExposed.map(entry => entry.application.id),
+    ...[...report.addedEdges, ...report.removedEdges, ...report.changedPolicies.map(entry => entry.after)]
+      .flatMap(edge => [edge.source, edge.target])
+  ]);
+}
+
 function markdown(report, base, proposed) {
   const escape = value => String(value).replace(/[\\`*_{}\[\]()<>~|!#]/g, '\\$&');
   const names = index([...base.graph.nodes, ...proposed.graph.nodes], node => node.id);
@@ -244,4 +257,4 @@ function markdown(report, base, proposed) {
   return lines.join('\n') + '\n';
 }
 
-module.exports = { revision, compareGraphs, markdown, adjacency, walk };
+module.exports = { revision, compareGraphs, changedComponentIds, markdown, adjacency, walk };

@@ -1,8 +1,14 @@
 import React, { useMemo, useState } from 'react';
 import { ReactFlowProvider } from '@xyflow/react';
-import commerceExample from './examples/commerce-100.txt?raw';
+import commerce100 from './examples/commerce-100.txt?raw';
+import commerce150 from './examples/commerce-150.txt?raw';
 import DependencyGraph from '../DependencyGraph/DependencyGraph';
 import { copilotGraphRequest } from '../../services/api';
+
+const examples = [
+  { nodes: 100, dependencies: 117, description: commerce100 },
+  { nodes: 150, dependencies: 200, description: commerce150 }
+];
 
 export default function GraphBuilder({ onDraft }) {
   const [description, setDescription] = useState('');
@@ -45,17 +51,28 @@ export default function GraphBuilder({ onDraft }) {
       setDetailLimit(100);
       run(async () => setPreview(await copilotGraphRequest('preview', { description })));
     }}>
+      <fieldset className="copilot-examples" disabled={busy}>
+        <legend>Load an example</legend>
+        <div className="copilot-example-options">
+          {examples.map(example => <button key={example.nodes} className="btn btn-secondary copilot-example" type="button"
+            aria-label={'Load ' + example.nodes + '-node example'} aria-pressed={description === example.description}
+            onClick={() => {
+              if (description === example.description) return;
+              setDescription(example.description);
+              setPreview(null);
+              setError('');
+            }}>
+            <strong>{example.nodes} nodes</strong>
+            <span>{example.dependencies} dependencies</span>
+          </button>)}
+        </div>
+      </fieldset>
       <label>Describe your system<textarea rows={6} value={description} onChange={event => {
         setDescription(event.target.value); setPreview(null);
       }} disabled={busy} required placeholder="Storefront is an application. Storefront calls Catalog API. Catalog API uses Primary DB or Replica DB." /></label>
       <p>Use component names and describe how they interact. When configured, Hugging Face processes descriptions of up to 5,000 characters. Longer descriptions use local extraction.</p>
       {descriptionTooLarge && <p className="review-error" role="status">Use up to 128 KiB of description text.</p>}
       <div className="review-actions">
-        <button className="btn btn-secondary" type="button" disabled={busy} onClick={() => {
-          setDescription(commerceExample);
-          setPreview(null);
-          setError('');
-        }}>Load 100-node example</button>
         <button className="btn btn-primary" disabled={busy || !description.trim() || descriptionTooLarge}>{busy && !preview ? 'Building…' : 'Preview graph'}</button>
       </div>
     </form>

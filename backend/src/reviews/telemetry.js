@@ -164,7 +164,7 @@ function annotateConsumers(report, graph, providerId) {
   requireInput(provider, 'Choose a provider in the comparison topology.');
   const nodes = new Map(graph.nodes.map(node => [node.id, node]));
   const edges = graph.edges.filter(edge => edge.source === provider.id);
-  const candidates = edges.map(edge => ({ id: edge.target, name: nodes.get(edge.target).name,
+  const candidates = edges.filter(edge => !edge.observedOnly).map(edge => ({ id: edge.target, name: nodes.get(edge.target).name,
     owner: nodes.get(edge.target).metadata?.ownership?.owner }));
   const operations = new Map();
   for (const finding of report.findings) {

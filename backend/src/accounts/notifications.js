@@ -1,5 +1,5 @@
 const { getDatabase } = require('../database/sqlite');
-const { compareGraphs } = require('../reviews/compare');
+const { compareGraphs, changedComponentIds } = require('../reviews/compare');
 const { ensure } = require('./store');
 
 const key = value => value.trim().toLowerCase();
@@ -43,14 +43,8 @@ function affectedTeams(base, proposed) {
   const diff = compareGraphs(base, proposed);
   const baseNodes = new Map(base.nodes.map(node => [node.id, node]));
   const proposedNodes = new Map(proposed.nodes.map(node => [node.id, node]));
-  const changedIds = new Set([
-    ...diff.addedNodes.map(node => node.id), ...diff.removedNodes.map(node => node.id),
-    ...diff.changedNodes.map(entry => entry.after.id), ...diff.blastRadiusChanges.map(entry => entry.node.id),
-    ...diff.newlyExposed.map(entry => entry.application.id), ...diff.noLongerExposed.map(entry => entry.application.id),
-    ...[...diff.addedEdges, ...diff.removedEdges, ...diff.changedPolicies.map(entry => entry.after)].flatMap(edge => [edge.source, edge.target])
-  ]);
   const result = new Map();
-  for (const id of changedIds) {
+  for (const id of changedComponentIds(diff)) {
     for (const node of [baseNodes.get(id), proposedNodes.get(id)]) {
       const name = node && owner(node);
       if (name) result.set(key(name), name);

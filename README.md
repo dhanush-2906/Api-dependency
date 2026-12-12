@@ -83,7 +83,31 @@ Import one or more YAML files or a folder of manifests. The preview shows graph 
 
 **Markdown report** downloads the comparison. Save both versions as snapshots to copy a stable review link for people with workspace access and record comments or review decisions. Applying a proposal saves a recovery snapshot first. If the live graph differs from the baseline, compare against live before applying. To restore a previous version, compare live with that snapshot and apply it.
 
-The **Topology review** GitHub Actions check compares the PR merge base with the proposed manifests for changes under `backend/data`. Reviewers can read the job summary or download the complete Markdown artifact. For a local or CI comparison outside GitHub, run:
+### GitHub pull request reviews
+
+The **Topology review** GitHub Actions check compares the PR merge base with the proposed commit. Its job summary and Markdown artifact combine topology changes under `backend/data` with findings for configured OpenAPI contracts. The report includes review owners and test suites from component metadata when available. OpenAPI findings include suggested checks and distinguish declared direct consumers from callers observed on the exact HTTP method and route.
+
+To include OpenAPI changes, add `.github/dependency-review.json` with provider component IDs and repository-relative spec paths. Use the optional `traces` list for sanitized OTLP JSON samples checked into the repository. The workflow reads trace evidence from the merge base.
+
+```json
+{
+  "contracts": {
+    "order-api": "specs/orders.yaml"
+  },
+  "traces": ["evidence/order-api-otlp.json"]
+}
+```
+
+The default is advisory for breaking findings. Set the repository Actions variable `DEPENDENCY_REVIEW_FAIL_ON_BREAKING` to `true` to fail the check on confirmed breaking findings. Configure the workflow job as a required check in GitHub to enforce it on merges. Invalid inputs fail the workflow separately. Review the report’s coverage notes for unsupported OpenAPI constructs.
+
+To compare Git revisions locally, run:
+
+```sh
+node backend/scripts/review-pr.js main HEAD
+node backend/scripts/review-pr.js main HEAD --fail-on-breaking
+```
+
+Exit code 1 indicates breaking findings in opt-in mode. Exit code 2 indicates invalid inputs or a comparison error. To compare only topology files from two directories, run:
 
 ```sh
 node backend/scripts/review-topology.js path/to/baseline path/to/proposed
@@ -132,6 +156,8 @@ Signed-in users can follow owning teams from the bell menu. Applying a topology 
 The builder accepts up to 128 KiB of description text. Drafts use a 4 MiB topology size budget instead of a component count. Descriptions longer than 5,000 characters use local extraction, which works best with explicit statements and repeated component names. Larger maps use a grid overview and can be narrowed to a component's direct neighborhood. Automatic whole-graph rankings and report paths have processing budgets. The dashboard and reports indicate when detailed analysis is reduced. A selected component's outage still reports exact affected counts.
 
 Open **Copilot → Build graph**. Describe the named services, applications, databases, and how they interact. For example, “Storefront is an application. Storefront calls Catalog API. Catalog API uses Primary DB or Replica DB.”
+
+Choose a sample under **Load an example** to fill the description with a 100-node or 150-node commerce system. The picker shows the expected number of dependencies for each sample.
 
 Preview the proposed graph and review any questions. **Save and review draft** opens a comparison against the live workspace. You can edit the draft before applying it. A configured Hugging Face model can interpret free-form descriptions. Local extraction handles explicit sentences if the model is unavailable. The original paragraph is used for extraction. The persisted draft contains the resulting components and relationships.
 

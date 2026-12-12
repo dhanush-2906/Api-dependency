@@ -1,9 +1,6 @@
 name: Topology review
 on:
   pull_request:
-    paths:
-      - 'backend/data/**/*.yaml'
-      - 'backend/data/**/*.yml'
 permissions:
   contents: read
 jobs:
@@ -19,16 +16,32 @@ jobs:
         with:
           node-version: 24
       - run: npm ci --prefix backend --omit=dev
-      - name: Compare manifest versions
+      - name: Review topology and OpenAPI changes
+        id: review
         env:
           BASE_REVISION: ${{ github.event.pull_request.base.sha }}
+          FAIL_ON_BREAKING: ${{ vars.DEPENDENCY_REVIEW_FAIL_ON_BREAKING }}
         run: |
-          baseline="$(mktemp -d)"
-          git merge-base HEAD "$BASE_REVISION" > "$baseline/base"
-          git archive "$(cat "$baseline/base")" backend/data | tar -x -C "$baseline"
-          node backend/scripts/review-topology.js "$baseline/backend/data" backend/data > dependency-change-review.md
+          set -- "$BASE_REVISION" HEAD
+          if [[ "$FAIL_ON_BREAKING" == true ]]; then
+            set -- "$@" --fail-on-breaking
+          fi
+          status=0
+          node backend/scripts/review-pr.js "$@" > dependency-change-review.md || status=$?
+          if [[ "$status" != 0 && "$status" != 1 ]]; then
+            exit "$status"
+          fi
           head -c 500000 dependency-change-review.md >> "$GITHUB_STEP_SUMMARY"
+          if [[ $(wc -c < dependency-change-review.md) -gt 500000 ]]; then
+            printf '\n\nDownload the workflow artifact for the complete report.\n' >> "$GITHUB_STEP_SUMMARY"
+          fi
+          printf 'status=%s\n' "$status" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         with:
           name: dependency-change-review
           path: dependency-change-review.md
+      - name: Enforce the opt-in breaking change rule
+        if: steps.review.outputs.status == '1'
+        run: |
+          printf 'The review found breaking OpenAPI changes. See the report for details.\n'
+          exit 1

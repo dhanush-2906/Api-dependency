@@ -1,0 +1,6 @@
+{
+  "contracts": {
+    "qa-order-api": ".github/fixtures/dependency-review/orders.json"
+  },
+  "traces": [".github/fixtures/dependency-review/orders-otlp.json"]
+}

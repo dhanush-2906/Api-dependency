@@ -81,6 +81,8 @@ router.post('/apply/:id', editor, route(req =>
 router.post('/notes', editor, route(req =>
   audit.change(req.actor, 'review.decision.recorded', req.body.proposed,
     () => versions.addNote(req.body.base, req.body.proposed, req.body.decision, req.body.note, req.actor.username))));
+router.post('/requests', editor, route(req =>
+  versions.requestReview(req.body.base, req.body.proposed, req.body.baseRevision, req.body.proposedRevision, req.actor)));
 router.get('/compare', route(req => {
   requireInput(typeof req.query.base === 'string' && typeof req.query.proposed === 'string', 'Choose two topology versions.');
   const base = versions.read(req.query.base);

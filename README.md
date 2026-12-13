@@ -18,6 +18,8 @@ Start `npm run frontend:dev` in another terminal and open http://localhost:5173.
 
 Select a component to inspect its providers and consumers. Change the map scope to **Selected neighborhood** to isolate its direct connections. **Simulate outage** and **Analyze change impact** highlight downstream components and show one shortest explanation per affected component. **Exit analysis** returns to exploration. On narrow screens the Components, Map, and Inspector buttons switch panels.
 
+On desktop, **Expand map** uses the full workspace for the graph. **Restore panels** or Escape brings back the overview, component list, and inspector.
+
 The Workspace menu includes dataset checks, available seed scenarios and seed restoration. Commands opens with Ctrl/Cmd + K. Copilot opens with Ctrl/Cmd + J. Recognized questions use the local graph engine. For model-assisted questions set `HF_TOKEN` in `backend/.env` for local development, or in the platform environment for deployment. The backend sends prompt context to Hugging Face when it uses that service.
 
 ## Graph and storage
@@ -78,6 +80,8 @@ Choose **Trace path** in the map scope, then select a provider and a consumer. T
 ## Review architecture changes
 
 Open **Change review** in the header. Name and save the live topology as a snapshot, or choose a snapshot and start a what-if draft from it. Draft edits persist independently. Compare any two versions to see component and relationship changes, newly introduced cycles, and shortest paths to applications whose upstream exposure changed.
+
+Large comparisons open in a paginated change table. Choose **View map** to switch to the graph.
 
 Import one or more YAML files or a folder of manifests. The preview shows graph size and references inferred from other records. Each YAML document accepts a component record or an array of records. Backstage Component, API, and Resource YAML entities can also be imported. Optional `owner`, `repository`, `runbook`, and `tests` fields attach ownership and verification context. You can edit this information in a draft as well.
 
@@ -157,7 +161,15 @@ Preview and save the result as a snapshot for comparison. The import records sec
 
 ### Team notifications
 
-Signed-in users can follow owning teams from the bell menu. Applying a topology change creates an in-app notification for subscribers of affected teams, with links to the before and applied snapshots. Ownership names are matched case-insensitively. A draft or import preview does not notify subscribers.
+Signed-in users can follow owning teams from the bell menu. Applying a topology change creates an in-app notification for subscribers of affected teams, with links to the before and applied snapshots. Ownership names are matched case-insensitively.
+
+Before applying a proposed change, editors and administrators can open a topology comparison and select **Request team review**. Subscribers to affected teams receive an in-app request linked to the exact comparison snapshots. Sending the same revision again shows its existing request. Later draft edits can be reviewed separately. The inbox identifies review requests and applied changes independently.
+
+#### GitHub pull request notifications
+
+Set `GITHUB_REVIEW_REPOSITORY` to the repository in `owner/name` form and `GITHUB_REVIEW_WEBHOOK_SECRET` to a strong shared secret. Configure a GitHub repository webhook to send the **Pull requests** event as `application/json` to your HTTPS workspace URL at `/api/integrations/github`. Use the same secret in the webhook settings. For private repositories, configure `GITHUB_REVIEW_TOKEN` with repository access and **Pull requests** and **Contents** read permissions.
+
+Opening, reopening, updating, or marking a pull request ready for review queues an inbox check. The worker reads the changed files from GitHub and uses the base revision's OpenAPI mappings and the live workspace's component ownership to find affected teams. It follows declared downstream relationships and groups matching team subscriptions into one notification per user and PR revision. An inbox item links to its GitHub pull request. Drafts stay quiet until ready for review, and deliveries for superseded revisions are skipped.
 
 ### Build a graph from a description
 

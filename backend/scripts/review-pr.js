@@ -2,11 +2,10 @@ const { execFileSync } = require('node:child_process');
 const { importManifests } = require('../src/reviews/topology');
 const { reviewPullRequest } = require('../src/reviews/prReview');
 
-const configuration = '.github/dependency-review.json';
+const { configuration, parseReviewConfig } = require('../src/reviews/prConfig');
 const topologyDirectory = 'backend/data';
 const fileLimit = 1024 * 1024;
 const emptyGraph = { nodes: [], edges: [] };
-const object = value => value && typeof value === 'object' && !Array.isArray(value);
 
 function git(args) {
   return execFileSync('git', ['--literal-pathspecs', ...args], { encoding: 'utf8', maxBuffer: 8 * fileLimit });
@@ -31,37 +30,8 @@ function load(entries, path, name = path) {
   return { name, content: git(['cat-file', 'blob', entry.oid]) };
 }
 
-function isPath(value, extension) {
-  return typeof value === 'string' && value.length <= 250 && extension.test(value) &&
-    !/[\u0000-\u001f\u007f:\\]/.test(value) &&
-    value.split('/').every(part => part && part !== '.' && part !== '..');
-}
-
 function readConfig(revision) {
-  const file = load(tree(revision, [configuration]), configuration);
-  if (!file) return { contracts: new Map(), traces: [] };
-  let data;
-  try {
-    data = JSON.parse(file.content);
-  } catch {
-    throw new Error(configuration + ' must contain valid JSON.');
-  }
-  if (!object(data) || Object.keys(data).some(key => !['contracts', 'traces'].includes(key))) {
-    throw new Error(configuration + ' accepts contracts and traces.');
-  }
-  const { contracts = {}, traces = [] } = data;
-  if (!object(contracts) || Object.keys(contracts).length > 50 ||
-      Object.entries(contracts).some(([id, path]) => id.length > 120 ||
-        !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id) || !isPath(path, /\.(?:ya?ml|json)$/i))) {
-    throw new Error('Configure up to 50 provider IDs with repository-relative OpenAPI file paths.');
-  }
-  if (new Set(Object.values(contracts)).size !== Object.keys(contracts).length) {
-    throw new Error('Map each OpenAPI file to one provider ID.');
-  }
-  if (!Array.isArray(traces) || traces.length > 20 || traces.some(path => !isPath(path, /\.json$/i))) {
-    throw new Error('Configure up to 20 repository-relative OTLP JSON trace files.');
-  }
-  return { contracts: new Map(Object.entries(contracts)), traces: [...new Set(traces)] };
+  return parseReviewConfig(load(tree(revision, [configuration]), configuration)?.content);
 }
 
 function manifests(entries) {

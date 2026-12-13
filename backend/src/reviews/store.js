@@ -2,7 +2,8 @@ const { randomUUID } = require('node:crypto');
 const { getDatabase } = require('../database/sqlite');
 const dataset = require('../services/dataset.service');
 const { revision } = require('./compare');
-const { recipients, notifyApplied } = require('../accounts/notifications');
+const { recipients, notifyTopology } = require('../accounts/notifications');
+const audit = require('../accounts/audit');
 const { editDraft, requireInput, text } = require('./topology');
 
 const fields = 'id, name, kind, base_id AS baseId, created_at AS createdAt';
@@ -30,11 +31,14 @@ function list() {
   return getDatabase().prepare('SELECT ' + fields + ' FROM topology_versions ORDER BY created_at DESC, rowid DESC').all();
 }
 
+function snapshotVersion(version) {
+  return version.kind === 'snapshot' ? version : save(version.name, 'snapshot', version.graph);
+}
+
 function fork(id, name) {
   const db = getDatabase();
   return db.transaction(() => {
-    const version = read(id);
-    const base = version.kind === 'snapshot' ? version : save(version.name, 'snapshot', version.graph);
+    const base = snapshotVersion(read(id));
     return save(name, 'draft', base.graph, base.id);
   })();
 }
@@ -56,6 +60,33 @@ function update(id, expected, edit) {
   })();
 }
 
+function requestReview(baseId, proposedId, expectedBase, expectedProposed, actor) {
+  requireInput(typeof baseId === 'string' && typeof proposedId === 'string', 'Choose two topology versions.');
+  const db = getDatabase();
+  return db.transaction(() => {
+    const base = read(baseId);
+    const proposed = read(proposedId);
+    requireRevision(base.revision, expectedBase);
+    requireRevision(proposed.revision, expectedProposed);
+    requireInput(proposed.kind !== 'live' && base.revision !== proposed.revision,
+      'Choose a proposed topology with changes to request a review.');
+    const key = [proposed.id, base.revision, proposed.revision];
+    const existing = db.prepare(`
+      SELECT recipient_count AS recipientCount FROM topology_review_requests
+      WHERE proposed_version_id = ? AND baseline_revision = ? AND proposed_revision = ?
+    `).get(...key);
+    if (existing) return { status: 'already-requested', ...existing };
+    const subscribers = recipients(base.graph, proposed.graph);
+    if (!subscribers.size) return { status: 'no-subscribers', recipientCount: 0 };
+    const stableBase = snapshotVersion(base);
+    const stableProposed = snapshotVersion(proposed);
+    audit.append(actor, 'review.requested', proposed.id);
+    notifyTopology(subscribers, stableBase, stableProposed, actor, 'request');
+    db.prepare('INSERT INTO topology_review_requests VALUES (?, ?, ?, ?)').run(...key, subscribers.size);
+    return { status: 'requested', recipientCount: subscribers.size };
+  }).immediate();
+}
+
 function apply(id, expectedLive, expectedVersion, actor) {
   return getDatabase().transaction(() => {
     const candidate = read(id);
@@ -66,8 +97,7 @@ function apply(id, expectedLive, expectedVersion, actor) {
     const previous = save('Before applying ' + candidate.name.slice(0, 104), 'snapshot', live.graph);
     const subscribers = actor && live.revision !== candidate.revision ? recipients(live.graph, candidate.graph) : new Map();
     if (subscribers.size) {
-      const applied = candidate.kind === 'snapshot' ? candidate : save(candidate.name, 'snapshot', candidate.graph);
-      notifyApplied(subscribers, previous, applied, actor);
+      notifyTopology(subscribers, previous, snapshotVersion(candidate), actor, 'applied');
     }
     dataset.replaceTopology(candidate.graph);
     return { previousId: previous.id, appliedId: id };
@@ -95,4 +125,4 @@ function addNote(baseId, proposedId, decision, note, actor) {
   return notes(baseId, proposedId);
 }
 
-module.exports = { read, save, list, fork, update, apply, notes, addNote };
+module.exports = { read, save, list, fork, update, requestReview, apply, notes, addNote };

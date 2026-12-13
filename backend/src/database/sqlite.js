@@ -10,6 +10,40 @@ const config = require('../config');
 
 let dbInstance = null;
 
+const notificationSchema = `
+  CREATE TABLE IF NOT EXISTS workspace_notifications (
+    id INTEGER PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES workspace_users(id) ON DELETE CASCADE,
+    teams TEXT NOT NULL,
+    base_id TEXT REFERENCES topology_versions(id),
+    proposed_id TEXT REFERENCES topology_versions(id),
+    pull_request_url TEXT,
+    title TEXT NOT NULL,
+    actor TEXT NOT NULL,
+    kind TEXT NOT NULL DEFAULT 'applied' CHECK (kind IN ('applied', 'request', 'pull-request')),
+    created_at TEXT NOT NULL,
+    read_at TEXT,
+    CHECK ((kind = 'pull-request' AND pull_request_url IS NOT NULL AND base_id IS NULL AND proposed_id IS NULL)
+      OR (kind <> 'pull-request' AND pull_request_url IS NULL AND base_id IS NOT NULL AND proposed_id IS NOT NULL))
+  );
+`;
+
+function migrateNotifications(db) {
+  const columns = db.pragma('table_info(workspace_notifications)').map(column => column.name);
+  if (!columns.includes('pull_request_url')) {
+    db.transaction(() => {
+      db.exec('ALTER TABLE workspace_notifications RENAME TO workspace_notifications_legacy');
+      db.exec(notificationSchema);
+      const kind = columns.includes('kind') ? 'kind' : "'applied'";
+      db.exec('INSERT INTO workspace_notifications (id, user_id, teams, base_id, proposed_id, title, actor, kind, created_at, read_at) ' +
+        'SELECT id, user_id, teams, base_id, proposed_id, title, actor, ' + kind +
+        ', created_at, read_at FROM workspace_notifications_legacy');
+      db.exec('DROP TABLE workspace_notifications_legacy');
+    })();
+  }
+  db.exec('CREATE INDEX IF NOT EXISTS idx_workspace_notifications ON workspace_notifications(user_id, id DESC)');
+}
+
 /**
  * Initializes SQLite database connection and sets up schema idempotently.
  * @param {string} [dbPath] 
@@ -91,20 +125,6 @@ function initDatabase(dbPath = config.sqliteDbPath) {
       PRIMARY KEY (user_id, team_key)
     );
 
-    CREATE TABLE IF NOT EXISTS workspace_notifications (
-      id INTEGER PRIMARY KEY,
-      user_id TEXT NOT NULL REFERENCES workspace_users(id) ON DELETE CASCADE,
-      teams TEXT NOT NULL,
-      base_id TEXT NOT NULL REFERENCES topology_versions(id),
-      proposed_id TEXT NOT NULL REFERENCES topology_versions(id),
-      title TEXT NOT NULL,
-      actor TEXT NOT NULL,
-      created_at TEXT NOT NULL,
-      read_at TEXT
-    );
-
-    CREATE INDEX IF NOT EXISTS idx_workspace_notifications ON workspace_notifications(user_id, id DESC);
-
     CREATE TABLE IF NOT EXISTS workspace_audit (
       id INTEGER PRIMARY KEY,
       actor TEXT NOT NULL,
@@ -141,6 +161,26 @@ function initDatabase(dbPath = config.sqliteDbPath) {
 
     CREATE INDEX IF NOT EXISTS idx_review_notes_pair ON topology_review_notes(base_id, proposed_id, id);
 
+    CREATE TABLE IF NOT EXISTS topology_review_requests (
+      proposed_version_id TEXT NOT NULL REFERENCES topology_versions(id),
+      baseline_revision TEXT NOT NULL,
+      proposed_revision TEXT NOT NULL,
+      recipient_count INTEGER NOT NULL,
+      PRIMARY KEY (proposed_version_id, baseline_revision, proposed_revision)
+    );
+
+    CREATE TABLE IF NOT EXISTS github_review_deliveries (
+      repository TEXT NOT NULL,
+      pull_number INTEGER NOT NULL,
+      base_sha TEXT NOT NULL,
+      head_sha TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'complete', 'failed')),
+      attempts INTEGER NOT NULL DEFAULT 0,
+      next_attempt_at INTEGER NOT NULL,
+      PRIMARY KEY (repository, pull_number, base_sha, head_sha)
+    );
+    CREATE INDEX IF NOT EXISTS idx_github_review_pending ON github_review_deliveries(status, next_attempt_at);
+
     CREATE TABLE IF NOT EXISTS topology_sync_state (
       source TEXT PRIMARY KEY,
       status TEXT NOT NULL,
@@ -165,6 +205,8 @@ function initDatabase(dbPath = config.sqliteDbPath) {
   if (!db.pragma('table_info(topology_review_notes)').some(column => column.name === 'actor')) {
     db.exec('ALTER TABLE topology_review_notes ADD COLUMN actor TEXT');
   }
+  db.exec(notificationSchema);
+  migrateNotifications(db);
 
   // Migrate legacy JSON mutations if present and SQLite database is currently empty
   migrateLegacyJsonIfPresent(db, dir);

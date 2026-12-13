@@ -50,6 +50,7 @@ export default function App({ account, onAccountChange, onSignOut }) {
     return base && proposed ? { base, proposed } : null;
   });
   const [mobilePanel, setMobilePanel] = useState('map');
+  const [mapExpanded, setMapExpanded] = useState(false);
   const selectionRequest = useRef(0);
   const [components, setComponents] = useState([]);
   const [graphData, setGraphData] = useState(null);
@@ -58,6 +59,7 @@ export default function App({ account, onAccountChange, onSignOut }) {
 
   const [selectedComponentId, setSelectedComponentId] = useState(null);
   const [selectedDetails, setSelectedDetails] = useState(null);
+  const [loadingDetails, setLoadingDetails] = useState(false);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedType, setSelectedType] = useState('ALL');
@@ -101,6 +103,7 @@ export default function App({ account, onAccountChange, onSignOut }) {
   const handleSelectComponent = useCallback(async (id) => {
     if (!id) return;
     const request = ++selectionRequest.current;
+    setLoadingDetails(true);
     setSelectedDetails(null);
     setSelectedComponentId(id);
     try {
@@ -108,6 +111,8 @@ export default function App({ account, onAccountChange, onSignOut }) {
       if (request === selectionRequest.current) setSelectedDetails(details);
     } catch (err) {
       if (request === selectionRequest.current) setToast({ type: 'error', message: 'Could not load component details. Select it again to retry.' });
+    } finally {
+      if (request === selectionRequest.current) setLoadingDetails(false);
     }
   }, []);
 
@@ -179,7 +184,9 @@ export default function App({ account, onAccountChange, onSignOut }) {
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (document.querySelector("dialog[open]")) return;
-      if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+      if (e.key === 'Escape') {
+        setMapExpanded(false);
+      } else if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
         e.preventDefault();
         setIsPaletteOpen(prev => !prev);
       } else if ((e.metaKey || e.ctrlKey) && e.key === 'j') {
@@ -365,7 +372,7 @@ export default function App({ account, onAccountChange, onSignOut }) {
   }
 
   return (
-    <div className="app-shell">
+    <div className={mapExpanded ? 'app-shell atlas-map-focus' : 'app-shell'}>
       <Header
         onOpenReview={() => setReview({ base: "", proposed: "live" })}
         components={components}
@@ -392,7 +399,7 @@ export default function App({ account, onAccountChange, onSignOut }) {
 
       <nav className="panel-switch" aria-label="Workspace panels">{[[ListTree, 'list', 'Components'], [Network, 'map', 'Map'], [SlidersHorizontal, 'inspect', 'Inspector']].map(([Icon, id, name]) =>
         <button key={id} aria-pressed={mobilePanel === id} onClick={() => setMobilePanel(id)}><Icon size={16}/>{name}</button>)}</nav>
-      <main className={'main-workspace panel-' + mobilePanel}>
+      <main className={'main-workspace panel-' + mobilePanel + (mapExpanded ? ' map-expanded' : '')}>
         <SearchFilterBar
           components={components}
           searchQuery={searchQuery}
@@ -410,11 +417,14 @@ export default function App({ account, onAccountChange, onSignOut }) {
             settings={mapSettings}
             onSettingsChange={setMapSettings}
             panel={mobilePanel}
+            expanded={mapExpanded}
+            onToggleExpanded={() => setMapExpanded(previous => !previous)}
             selectedComponentId={selectedComponentId}
             selectedDetails={selectedDetails}
             onSelectComponent={inspect}
             mode={mode}
             impactData={impactData}
+            loadingImpact={loadingImpact}
             layoutDirection={layoutDirection}
             onToggleLayout={handleToggleLayout}
             onReset={handleResetSimulation}
@@ -438,6 +448,7 @@ export default function App({ account, onAccountChange, onSignOut }) {
             onEditComponent={canEdit ? handleOpenEditModal : undefined}
             onDeleteComponent={canEdit ? handleOpenDeleteModal : undefined}
             loadingImpact={loadingImpact}
+            loadingDetails={Boolean(selectedComponentId) && loadingDetails}
           />
 
         </aside>
@@ -466,7 +477,8 @@ export default function App({ account, onAccountChange, onSignOut }) {
         onReview={selection => { setInboxOpen(false); setReview(selection); }}
         owners={[...new Set(components.map(component => component.metadata?.ownership?.owner).filter(Boolean))].sort()} />}
       {accountOpen && <AccountPanel account={account} onClose={() => setAccountOpen(false)} onAccountChange={onAccountChange} onSignOut={onSignOut} />}
-      {review && <ChangeReview canEdit={canEdit} initial={review} onClose={() => setReview(null)} onApply={refreshEcosystem} />}
+      {review && <ChangeReview canEdit={canEdit} canRequestReview={Boolean(account.id) && canEdit}
+        initial={review} onClose={() => setReview(null)} onApply={refreshEcosystem} />}
 
       <ValidationModal
         isOpen={isValidationOpen}

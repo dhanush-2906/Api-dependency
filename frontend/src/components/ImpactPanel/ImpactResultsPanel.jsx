@@ -52,7 +52,7 @@ export default function ImpactResultsPanel({
   };
 
   return (
-    <div className="inspector-section" style={{ background: '#090e1a', borderTop: '1px solid var(--border-strong)' }}>
+    <div className="inspector-section impact-results" role="region" aria-label="Impact results">
       <div className={`impact-hero-banner ${isFailure ? 'outage' : 'change'}`}>
         <div className="impact-hero-header">
           <div className="impact-hero-title" style={{ color: isFailure ? '#f87171' : '#fbbf24' }}>

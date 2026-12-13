@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Download, GitCompareArrows, Link2, X } from 'lucide-react';
+import { Bell, Download, GitCompareArrows, Link2, X } from 'lucide-react';
 import Dialog from '../Dialog/Dialog';
 import ContractReview from './ContractReview';
 import TelemetryImport from './TelemetryImport';
@@ -10,7 +10,7 @@ import DraftEditor from './DraftEditor';
 import ReviewResults from './ReviewResults';
 import { reviewRequest } from '../../services/api';
 
-export default function ChangeReview({ initial, onClose, onApply, canEdit }) {
+export default function ChangeReview({ initial, onClose, onApply, canEdit, canRequestReview }) {
   const [tool, setTool] = useState("topology");
   const [versions, setVersions] = useState([]);
   const [base, setBase] = useState(initial.base);
@@ -132,6 +132,19 @@ export default function ChangeReview({ initial, onClose, onApply, canEdit }) {
     setNotice('Review link copied. Workspace access is required.');
   });
 
+  const requestTeamReview = () => run(async () => {
+    const { status, recipientCount } = await reviewRequest('/requests', 'post', {
+      base: result.base.id, proposed: result.proposed.id,
+      baseRevision: result.base.revision, proposedRevision: result.proposed.revision
+    });
+    const message = {
+      'requested': 'Review request sent to ' + recipientCount + (recipientCount === 1 ? ' subscriber.' : ' subscribers.'),
+      'already-requested': 'This comparison already has a team review request.',
+      'no-subscribers': 'No one follows the affected teams yet.'
+    };
+    setNotice(message[status]);
+  });
+
   const openTraceSnapshot = async (sourceId, version) => {
     await refreshVersions();
     await compare(sourceId, version.id);
@@ -204,6 +217,8 @@ export default function ChangeReview({ initial, onClose, onApply, canEdit }) {
           <button className="btn btn-secondary" onClick={() => downloadMarkdown(result.markdown, 'dependency-change-review.md')}><Download size={15} /> Markdown report</button>
           {result.base.kind === 'snapshot' && result.proposed.kind === 'snapshot' &&
             <button className="btn btn-secondary" disabled={busy} onClick={share}><Link2 size={15} /> Copy review link</button>}
+          {canRequestReview && result.proposed.kind !== 'live' && result.base.revision !== result.proposed.revision &&
+            <button className="btn btn-secondary" disabled={busy} onClick={requestTeamReview}><Bell size={15} /> Request team review</button>}
           {canEdit && result.proposed.kind !== 'live' && (result.base.revision === result.liveRevision
             ? <button className="btn btn-secondary" disabled={busy} onClick={apply}>Apply to workspace</button>
             : <button className="btn btn-secondary" disabled={busy} onClick={() => run(async () => {

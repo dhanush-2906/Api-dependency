@@ -5,6 +5,7 @@ import {
   Background,
   MiniMap,
   MarkerType,
+  useNodesInitialized,
   useNodesState,
   useEdgesState,
   useReactFlow
@@ -13,10 +14,13 @@ import '@xyflow/react/dist/style.css';
 
 import { 
   Maximize2, 
+  Minimize2,
   LayoutGrid, 
   Eye, 
   EyeOff,
-  Focus
+  Focus,
+  LoaderCircle,
+  Network
 } from 'lucide-react';
 
 import CustomNode from './CustomNode';
@@ -35,11 +39,14 @@ function GraphInner({
   selectedDetails,
   onSelectComponent,
   mode,
+  loadingImpact,
   impactData,
   layoutDirection,
   onToggleLayout,
   onReset,
   panel,
+  expanded,
+  onToggleExpanded,
   reviewChanges,
   settings,
   onSettingsChange
@@ -61,8 +68,11 @@ function GraphInner({
   const path = useMemo(() => scope === 'path' ? findDependencyPath(graphData, pathSource, pathTarget) : [],
     [graphData, scope, pathSource, pathTarget]);
   const { fitView, setCenter, getNode } = useReactFlow();
+  const nodesInitialized = useNodesInitialized();
   const overviewLayout = usesOverviewLayout(nodes.length, edges.length);
   const minZoom = nodes.length > 80 ? 0.01 : 0.2;
+  const fitMaxZoom = 1.05;
+  const motionDuration = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 300;
 
   // Process nodes and layout
   useEffect(() => {
@@ -166,9 +176,10 @@ function GraphInner({
     });
 
     const rawEdges = graphData.edges.filter(e => path.length ? pathEdges.has(edgeKey(e)) : visible(e.source) && visible(e.target)).map(e => {
-      let edgeColor = '#475767';
-      let strokeWidth = 1.5;
-      let animated = false;
+      let edgeColor = '#52717e';
+      let strokeWidth = 1.8;
+      let activePath = false;
+      let emphasized = false;
 
       if (mode !== 'NORMAL') {
         const isImpactedSource = statusMap.has(e.source);
@@ -178,35 +189,39 @@ function GraphInner({
 
         if (isProtected && isImpactedSource) {
           edgeColor = "#9be6be";
-          strokeWidth = 2;
-        } else if (isImpactEdge) {
-          edgeColor = mode === 'FAILURE_SIMULATION' ? '#ef4444' : '#f59e0b';
           strokeWidth = 2.5;
-          animated = true;
+          emphasized = true;
+        } else if (isImpactEdge) {
+          edgeColor = mode === 'FAILURE_SIMULATION' ? '#fa9090' : '#ffbf7d';
+          strokeWidth = 3;
+          activePath = true;
+          emphasized = true;
         } else {
-          edgeColor = '#141e33';
+          edgeColor = '#29414a';
         }
       } else if (selectedComponentId) {
         // Highlight edges directly touching selected component in normal mode
         if (e.source === selectedComponentId || e.target === selectedComponentId) {
-          edgeColor = '#38bdf8';
-          strokeWidth = 2.2;
-          animated = true;
-        } else {
-          edgeColor = '#475767';
+          edgeColor = e.target === selectedComponentId ? '#afa7f2' : '#64e4c4';
+          strokeWidth = 2.7;
+          activePath = true;
+          emphasized = true;
         }
       }
 
       if (pathEdges.has(edgeKey(e))) {
-        edgeColor = '#9be6be';
-        strokeWidth = 3;
+        edgeColor = '#9af3d4';
+        strokeWidth = 3.3;
+        emphasized = true;
+        activePath = true;
       }
 
-      if (e.observed && edgeColor === '#475767') edgeColor = '#75baf4';
+      if (e.observed && edgeColor === '#52717e') edgeColor = '#75baf4';
 
       if (e.change) {
         edgeColor = { added: '#9be6be', removed: '#f6a0a9', evidence: '#75baf4', policy: '#e8bf91' }[e.change];
         strokeWidth = 3;
+        emphasized = true;
       }
 
       return {
@@ -215,9 +230,9 @@ function GraphInner({
         target: e.target,
         ariaLabel: evidenceLabel(e) + " relationship from " + e.source + " to " + e.target,
         focusable: true,
+        className: 'atlas-edge' + (emphasized ? ' is-emphasized' : '') + (activePath ? ' is-active-path' : ''),
         sourceHandle: layoutDirection === 'TB' ? 'bottom' : undefined,
         targetHandle: layoutDirection === 'TB' ? 'top' : undefined,
-        animated,
         style: {
           stroke: edgeColor,
           strokeWidth,
@@ -225,8 +240,8 @@ function GraphInner({
         },
         markerEnd: {
           type: MarkerType.ArrowClosed,
-          width: 14,
-          height: 14,
+          width: 16,
+          height: 16,
           color: edgeColor
         }
       };
@@ -239,16 +254,17 @@ function GraphInner({
 
   useEffect(() => {
     if (mode !== 'NORMAL' && scope === 'path') setScope('all');
-    const frame = requestAnimationFrame(() => fitView({ padding: 0.12, minZoom }));
+    if (!nodesInitialized && !overviewLayout) return;
+    const frame = requestAnimationFrame(() => fitView({ padding: 0.15, minZoom, maxZoom: fitMaxZoom }));
     return () => cancelAnimationFrame(frame);
-  }, [fitView, graphData, scope, layoutDirection, scope === 'focus' ? selectedDetails : null, mode, panel, depth, path, minZoom]);
+  }, [fitView, graphData, scope, layoutDirection, scope === 'focus' ? selectedDetails : null, mode, panel, expanded, depth, path, minZoom, nodesInitialized, overviewLayout]);
 
   const onNodeClick = useCallback((_, node) => {
     onSelectComponent?.(node.id);
   }, [onSelectComponent]);
 
   const handleFitView = () => {
-    fitView({ padding: 0.2, duration: 300, minZoom });
+    fitView({ padding: 0.2, duration: motionDuration(), minZoom, maxZoom: fitMaxZoom });
   };
 
   const handleCenterSelected = () => {
@@ -256,9 +272,9 @@ function GraphInner({
       const targetNode = getNode(selectedComponentId);
       if (targetNode) {
         setCenter(
-          targetNode.position.x + 90,
-          targetNode.position.y + 45,
-          { zoom: 1.1, duration: 300 }
+          targetNode.position.x + (targetNode.measured?.width ?? 186) / 2,
+          targetNode.position.y + (targetNode.measured?.height ?? 88) / 2,
+          { zoom: 1.1, duration: motionDuration() }
         );
       }
     }
@@ -272,8 +288,11 @@ function GraphInner({
   const nodeName = id => graphData.nodes.find(node => node.id === id)?.name || id;
 
   return (
-    <section className="map-panel">
-      <div className="map-header"><div><h2>Dependency map</h2><small>Provider → consumer</small></div>
+    <section className="map-panel" data-layout={overviewLayout ? 'grid' : undefined} data-direction={layoutDirection}>
+      <div className="map-header"><div className="map-heading">
+        <span className="map-heading-icon"><Network size={18} aria-hidden="true" /></span>
+        <div><h2>Dependency map</h2><small>Provider → consumer</small></div>
+      </div>
         {!reviewChanges && <select aria-label="Map scope" value={scope} onChange={event => setScope(event.target.value)}>
           <option value="all">Full graph</option><option value="focus" disabled={!selectedComponentId}>{mode === 'NORMAL' ? 'Selected neighborhood' : 'Affected systems'}</option>
           {mode === 'NORMAL' && <option value="path">Trace path</option>}
@@ -288,8 +307,7 @@ function GraphInner({
       {mode !== 'NORMAL' && <div className="analysis-state" role="status">
         <span>{mode === 'FAILURE_SIMULATION' ? 'Outage simulation' : 'Change analysis'} · {(impactData?.rootComponents || [impactData?.rootComponent]).map(root => root?.name).join(", ")}</span><button onClick={onReset}>Exit analysis ×</button>
       </div>}
-      <div className="graph-canvas-container">
-      <div className="graph-floating-toolbar">
+      <nav className="graph-floating-toolbar" aria-label="Graph controls">
         <button 
           className="toolbar-btn" 
           onClick={onToggleLayout}
@@ -299,7 +317,7 @@ function GraphInner({
           <span>{layoutDirection === 'LR' ? 'Horizontal' : 'Vertical'}</span>
         </button>
 
-        <div style={{ width: 1, height: 16, background: 'var(--border-default)' }}></div>
+        <span className="toolbar-divider" aria-hidden="true" />
 
         <button className="toolbar-btn" onClick={handleFitView} title="Fit Entire Topology to Canvas">
           <Maximize2 size={13} />
@@ -322,8 +340,15 @@ function GraphInner({
           {showMinimap ? <EyeOff size={13} /> : <Eye size={13} />}
           <span>MiniMap</span>
         </button>
-      </div>
+        {onToggleExpanded && <button className="toolbar-btn map-expand-action" onClick={onToggleExpanded}
+          aria-pressed={expanded} title={expanded ? 'Restore panels (Esc)' : 'Expand map'}>
+          {expanded ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+          <span>{expanded ? 'Restore panels' : 'Expand map'}</span>
+        </button>}
+      </nav>
 
+      <div className="graph-canvas-container">
+      {loadingImpact && <div className="map-analysis-progress analysis-progress" aria-hidden="true"><LoaderCircle size={15} /> Analyzing topology</div>}
       <ReactFlow
         nodes={nodes}
         nodesDraggable={!reviewChanges}
@@ -336,12 +361,12 @@ function GraphInner({
         onSelectionChange={({ edges: selected }) => { if (selected.length) setEvidenceKey(selected[0].id); }}
         onPaneClick={() => setEvidenceKey(null)}
         fitView
-        fitViewOptions={{ padding: 0.2, minZoom }}
+        fitViewOptions={{ padding: 0.2, minZoom, maxZoom: fitMaxZoom }}
         minZoom={minZoom}
         onlyRenderVisibleElements={overviewLayout}
         maxZoom={1.8}
       >
-        <Background color="#1a2744" gap={24} size={1} />
+        <Background color="var(--canvas-dot)" gap={24} size={1.2} />
         <Controls position="bottom-left" showInteractive={false} showFitView={false} />
         {showMinimap && (
           <MiniMap

@@ -115,8 +115,48 @@ test('team notifications follow applied ownership changes and stay private to su
   expect((await reader.get(base + '/notifications')).body.data.unread).toBe(0);
   await admin.post('/api/reviews/apply/' + version.id).send({ liveRevision: initial.revision, versionRevision: version.revision }).expect(200);
   const inbox = (await reader.get(base + '/notifications')).body.data;
-  expect(inbox.items).toEqual([expect.objectContaining({ proposed: version.id, teams: ['Commerce'], actor: 'stef-admin' })]);
+  expect(inbox.items).toEqual([expect.objectContaining({ proposed: version.id, teams: ['Commerce'], actor: 'stef-admin', kind: 'applied' })]);
   expect((await admin.get(base + '/notifications')).body.data.items).toEqual([]);
   const after = (await reader.post(base + '/notifications/read').send({ through: inbox.items[0].id }).expect(200)).body.data;
   expect(after.unread).toBe(0);
+});
+
+test('pre-merge requests notify subscribers once and keep the reviewed revision immutable', async () => {
+  const admin = request.agent(app);
+  const author = request.agent(app);
+  const follower = request.agent(app);
+  await admin.post(base + '/login').send({ username: 'stef-admin', password: adminPassword }).expect(200);
+  await activate(author, (await invite(admin, 'topology-author', 'editor')).code);
+  await activate(follower, (await invite(admin, 'topology-reviewer', 'viewer')).code);
+  const initial = (await author.get('/api/reviews/versions/live')).body.data;
+  const draft = (await author.post('/api/reviews/drafts').send({ sourceId: 'live', name: 'Warehouse rollout' }).expect(200)).body.data;
+  const update = (await author.patch('/api/reviews/drafts/' + draft.id).send({
+    revision: draft.revision, edit: { operation: 'addComponent', name: 'Warehouse Review API', type: 'SERVICE', owner: 'Fulfillment Review' }
+  }).expect(200)).body.data;
+  const selection = { base: draft.baseId, proposed: draft.id, baseRevision: initial.revision, proposedRevision: update.revision };
+  const review = (agent, request = selection) => agent.post('/api/reviews/requests').send(request);
+  expect((await review(author).expect(200)).body.data).toEqual({ status: 'no-subscribers', recipientCount: 0 });
+  await follower.post(base + '/subscriptions').send({ team: 'fulfillment review' }).expect(200);
+  await review(follower).expect(403);
+  await review(author, { ...selection, proposedRevision: draft.revision }).expect(409);
+
+  const send = await Promise.all([review(author).expect(200), review(author).expect(200)]);
+  expect(send.map(response => response.body.data.status).sort()).toEqual(['already-requested', 'requested']);
+  expect(send.every(response => response.body.data.recipientCount === 1)).toBe(true);
+  const inbox = (await follower.get(base + '/notifications').expect(200)).body.data;
+  expect(inbox.unread).toBe(1);
+  expect(inbox.items).toEqual([expect.objectContaining({
+    kind: 'request', base: draft.baseId, actor: 'topology-author', teams: ['Fulfillment Review']
+  })]);
+  expect(inbox.items[0].proposed).not.toBe(draft.id);
+  const requested = inbox.items[0].proposed;
+  await author.patch('/api/reviews/drafts/' + draft.id).send({
+    revision: update.revision, edit: { operation: 'removeComponent', id: 'warehouse-review-api' }
+  }).expect(200);
+  const compare = (await follower.get('/api/reviews/compare').query({ base: draft.baseId, proposed: requested }).expect(200)).body.data;
+  expect(compare.proposed).toMatchObject({ kind: 'snapshot', revision: update.revision });
+  expect(compare.diff.addedNodes.map(node => node.name)).toEqual(['Warehouse Review API']);
+  expect((await admin.get(base + '/notifications').expect(200)).body.data.items).toEqual([]);
+  expect((await author.get('/api/reviews/versions/live')).body.data.revision).toBe(initial.revision);
+  expect(getDatabase().prepare("SELECT COUNT(*) count FROM workspace_audit WHERE action = 'review.requested'").get().count).toBe(1);
 });

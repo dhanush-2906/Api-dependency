@@ -7,7 +7,7 @@ import {
   Globe, 
   X,
   Compass,
-  PlusCircle
+  Plus
 } from 'lucide-react';
 
 const FILTER_TYPES = [
@@ -54,7 +54,14 @@ export default function SearchFilterBar({
   return (
     <aside className="discovery-sidebar">
       <div className="discovery-header">
-        <h2 className="panel-heading">Components <span>{components.length}</span></h2>
+        <div className="discovery-heading">
+          <h2 className="panel-heading">Components <span>{filtered.length}</span></h2>
+          {onAddComponent && (
+            <button className="btn-icon discovery-add" aria-label="Add Component" title="Add Component" onClick={onAddComponent}>
+              <Plus size={17} aria-hidden="true" />
+            </button>
+          )}
+        </div>
         <div className="search-container">
           <Search size={14} className="search-icon-pos" />
           <input
@@ -64,12 +71,15 @@ export default function SearchFilterBar({
             aria-label="Find components" placeholder="Find a component…"
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
+            onKeyDown={event => {
+              if (event.key === 'Escape' && searchQuery) onSearchChange('');
+            }}
           />
           {searchQuery ? (
             <button 
-              className="btn-icon" 
-              style={{ position: 'absolute', right: 6 }} 
-              onClick={() => onSearchChange('')}
+              className="btn-icon search-clear"
+              onClick={() => { onSearchChange(''); searchInputRef.current?.focus(); }}
+              aria-label="Clear search"
               title="Clear search"
             >
               <X size={12} />
@@ -90,16 +100,6 @@ export default function SearchFilterBar({
           ))}
         </div>
 
-        {onAddComponent && (
-          <button
-            className="add-component-btn"
-            onClick={onAddComponent}
-            title="Add a new component to the ecosystem"
-          >
-            <PlusCircle size={13} />
-            <span>Add Component</span>
-          </button>
-        )}
       </div>
 
       <div className="component-navigator-list">
@@ -119,7 +119,7 @@ export default function SearchFilterBar({
                 onClick={() => onSelectComponent(comp.id)}
               >
                 <div className="nav-item-left">
-                  {getIcon(comp.type)}
+                  <span className={'component-type-icon ' + comp.type.toLowerCase()} aria-hidden="true">{getIcon(comp.type)}</span>
                   <span className="nav-item-name">{comp.name}</span>
                   {comp.isUserCreated && (
                     <span className="user-created-dot" title="User-created component" />

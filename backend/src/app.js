@@ -11,6 +11,7 @@ const analysisRoutes = require('./routes/analysis.routes');
 const metricsRoutes = require('./routes/metrics.routes');
 const validationRoutes = require('./routes/validation.routes');
 const aiRoutes = require('./routes/ai.routes');
+const { receiveGitHubReview } = require('./reviews/githubReview');
 
 const datasetService = require('./services/dataset.service');
 
@@ -27,6 +28,7 @@ if (!production && !password) app.use(cors((req, callback) => {
   callback(null, { origin: !require('./accounts/store').hasAccounts() });
 }));
 app.use('/api/account', require('./routes/accounts.routes')(password, production));
+app.post('/api/integrations/github', express.raw({ type: 'application/json', limit: '512kb', inflate: false }), receiveGitHubReview);
 const access = workspaceAccess(password, production);
 app.use((req, res, next) => /^\/api(?:\/|$)/i.test(req.path)
   ? access(req, res, next)

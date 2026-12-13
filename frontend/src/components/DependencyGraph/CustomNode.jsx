@@ -7,7 +7,6 @@ import {
   Globe, 
   ShieldAlert, 
   Flame, 
-  ArrowRight,
   ArrowUpLeft,
   ArrowDownRight
 } from 'lucide-react';
@@ -17,11 +16,10 @@ function CustomNode({ data, selected }) {
 
   const getTypeIcon = () => {
     switch (type) {
-      case 'SERVICE': return <Server size={13} />;
-      case 'APPLICATION': return <AppWindow size={13} />;
-      case 'DATABASE': return <Database size={13} />;
-      case 'EXTERNAL': return <Globe size={13} />;
-      default: return <Server size={13} />;
+      case 'APPLICATION': return <AppWindow size={17} />;
+      case 'DATABASE': return <Database size={17} />;
+      case 'EXTERNAL': return <Globe size={17} />;
+      default: return <Server size={17} />;
     }
   };
 
@@ -69,15 +67,15 @@ function CustomNode({ data, selected }) {
     if (neighborType === 'UPSTREAM') {
       nodeStateClass += ' neighbor-upstream';
       statusChip = (
-        <span className="node-status-chip" style={{ background: 'rgba(99, 102, 241, 0.2)', color: '#a5b4fc', border: '1px solid #6366f1' }}>
-          <ArrowUpLeft size={10} /> Upstream Provider
+        <span className="node-status-chip upstream">
+          <ArrowUpLeft size={11} /> Provider
         </span>
       );
     } else if (neighborType === 'DOWNSTREAM') {
       nodeStateClass += ' neighbor-downstream';
       statusChip = (
-        <span className="node-status-chip" style={{ background: 'rgba(56, 189, 248, 0.2)', color: '#7dd3fc', border: '1px solid #38bdf8' }}>
-          <ArrowDownRight size={10} /> Downstream Consumer
+        <span className="node-status-chip downstream">
+          <ArrowDownRight size={11} /> Consumer
         </span>
       );
     }
@@ -86,24 +84,16 @@ function CustomNode({ data, selected }) {
   const isHighlighted = isSelected || selected;
 
   return (
-    <div data-change={data.change} className={`enterprise-node ${nodeStateClass} ${isHighlighted ? 'selected' : ''}`}>
-      <Handle type="target" position={Position.Left} style={{ background: '#475569', width: 7, height: 7, border: 'none' }} />
-      <Handle type="target" position={Position.Top} id="top" style={{ background: '#475569', width: 7, height: 7, border: 'none' }} />
+    <div data-change={data.change} data-node-type={type.toLowerCase()} className={`enterprise-node ${nodeStateClass} ${isHighlighted ? 'selected' : ''}`}>
+      <Handle type="target" position={Position.Left} className="atlas-port" />
+      <Handle type="target" position={Position.Top} id="top" className="atlas-port" />
 
       <div className="node-top-row">
-        <div className={`node-type-indicator ${type.toLowerCase()}`}>
-          {getTypeIcon()}
-          <span>{type === 'SERVICE' ? 'API Service' : type}</span>
+        <span className="node-symbol" aria-hidden="true">{getTypeIcon()}</span>
+        <div className="node-title-block">
+          <div className={`node-type-indicator ${type.toLowerCase()}`}>{type === 'SERVICE' ? 'API service' : type}</div>
+          <div className="node-main-name" title={name}>{name}</div>
         </div>
-        {distance !== undefined && distance > 0 && (
-          <span style={{ fontSize: '0.62rem', color: 'var(--text-muted)' }}>
-            d={distance}
-          </span>
-        )}
-      </div>
-
-      <div className="node-main-name" title={name}>
-        {name}
       </div>
 
       {data.change && <span className="review-node-change">{data.change}</span>}
@@ -113,8 +103,8 @@ function CustomNode({ data, selected }) {
         </div>
       )}
 
-      <Handle type="source" position={Position.Right} style={{ background: 'var(--brand-primary)', width: 7, height: 7, border: 'none' }} />
-      <Handle type="source" position={Position.Bottom} id="bottom" style={{ background: 'var(--brand-primary)', width: 7, height: 7, border: 'none' }} />
+      <Handle type="source" position={Position.Right} className="atlas-port" />
+      <Handle type="source" position={Position.Bottom} id="bottom" className="atlas-port" />
     </div>
   );
 }

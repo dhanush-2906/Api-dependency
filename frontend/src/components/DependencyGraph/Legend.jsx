@@ -23,6 +23,11 @@ export default function Legend({ mode, showEvidence }) {
         </div>
       </div>
 
+      {mode === 'NORMAL' && <div className="legend-grid-items">
+        <div className="legend-item-row"><span className="legend-direction-line upstream" /> Provider of selection</div>
+        <div className="legend-item-row"><span className="legend-direction-line downstream" /> Consumer of selection</div>
+      </div>}
+
       {showEvidence && <div className="legend-grid-items">
         <div className="legend-item-row"><span className="legend-evidence-line" /> Trace evidence</div>
         <div className="legend-item-row"><span className="legend-evidence-line dashed" /> Observed only</div>

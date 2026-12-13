@@ -11,7 +11,8 @@ function inbox(userId) {
     subscriptions: db.prepare('SELECT team_key AS key, team_label AS label FROM team_subscriptions WHERE user_id = ? ORDER BY team_label').all(userId),
     unread: db.prepare('SELECT COUNT(*) AS count FROM workspace_notifications WHERE user_id = ? AND read_at IS NULL').get(userId).count,
     items: db.prepare(`
-      SELECT id, title, actor, teams, base_id AS base, proposed_id AS proposed, created_at AS createdAt, read_at AS readAt
+      SELECT id, title, actor, teams, kind, base_id AS base, proposed_id AS proposed,
+        pull_request_url AS pullRequestUrl, created_at AS createdAt, read_at AS readAt
       FROM workspace_notifications WHERE user_id = ? ORDER BY id DESC LIMIT 50
     `).all(userId).map(row => ({ ...row, teams: JSON.parse(row.teams) }))
   };
@@ -53,14 +54,14 @@ function affectedTeams(base, proposed) {
   return result;
 }
 
-function recipients(base, proposed) {
+function recipientsForTeams(readTeams) {
   const recipients = new Map();
   const subscriptions = getDatabase().prepare(`
     SELECT s.user_id AS userId, s.team_key AS teamKey FROM team_subscriptions s
     JOIN workspace_users u ON u.id = s.user_id WHERE u.enabled = 1 AND u.password_hash IS NOT NULL
   `).all();
   if (!subscriptions.length) return recipients;
-  const teams = affectedTeams(base, proposed);
+  const teams = readTeams();
   for (const row of subscriptions) {
     if (!teams.has(row.teamKey)) continue;
     if (!recipients.has(row.userId)) recipients.set(row.userId, []);
@@ -69,15 +70,34 @@ function recipients(base, proposed) {
   return recipients;
 }
 
-function notifyApplied(subscribers, base, proposed, actor) {
+function recipients(base, proposed) {
+  return recipientsForTeams(() => affectedTeams(base, proposed));
+}
+
+function recipientsForComponents(nodes) {
+  return recipientsForTeams(() => {
+    const owners = nodes.map(owner).filter(Boolean);
+    return new Map(owners.map(name => [key(name), name]));
+  });
+}
+
+function notify(subscribers, { base = null, proposed = null, pullRequestUrl = null, title, actor, kind }) {
   const insert = getDatabase().prepare(`
-    INSERT INTO workspace_notifications (user_id, teams, base_id, proposed_id, title, actor, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO workspace_notifications (user_id, teams, base_id, proposed_id, title, actor, created_at, kind, pull_request_url)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
   const timestamp = new Date().toISOString();
   for (const [id, teams] of subscribers) {
-    insert.run(id, JSON.stringify(teams), base.id, proposed.id, proposed.name, actor.username, timestamp);
+    insert.run(id, JSON.stringify(teams), base, proposed, title, actor, timestamp, kind, pullRequestUrl);
   }
 }
 
-module.exports = { inbox, subscribe, unsubscribe, markRead, recipients, notifyApplied };
+function notifyTopology(subscribers, base, proposed, actor, kind) {
+  notify(subscribers, { base: base.id, proposed: proposed.id, title: proposed.name, actor: actor.username, kind });
+}
+
+function notifyPullRequest(subscribers, title, pullRequestUrl) {
+  notify(subscribers, { title, pullRequestUrl, actor: 'GitHub', kind: 'pull-request' });
+}
+
+module.exports = { inbox, subscribe, unsubscribe, markRead, recipients, recipientsForComponents, notifyTopology, notifyPullRequest };

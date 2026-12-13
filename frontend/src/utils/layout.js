@@ -1,7 +1,7 @@
 import dagre from '@dagrejs/dagre';
 
-const nodeWidth = 180;
-const nodeHeight = 100;
+const nodeWidth = 186;
+const nodeHeight = 88;
 
 export const usesOverviewLayout = (nodeCount, edgeCount) => nodeCount > 250 || edgeCount > 750;
 
@@ -34,7 +34,7 @@ export const getLayoutedElements = (nodes, edges, direction = 'LR') => {
 
   dagreGraph.setGraph({
     rankdir: direction,
-    nodesep: 22,
+    nodesep: 16,
     ranksep: 42,
     align: 'DL'
   });

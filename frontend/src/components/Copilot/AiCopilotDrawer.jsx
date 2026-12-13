@@ -186,10 +186,7 @@ export default function AiCopilotDrawer({
             <Sparkles size={15} color="var(--brand-primary)" />
           </div>
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <span className="ai-drawer-title">Architecture Copilot</span>
-              <span className="ai-model-tag">Llama-3.3 70B</span>
-            </div>
+            <div className="ai-drawer-title">Architecture Copilot</div>
             <div className="ai-status-subtext">
               <span className="ai-status-pulse" />
               <span>Grounded in Active Topology</span>

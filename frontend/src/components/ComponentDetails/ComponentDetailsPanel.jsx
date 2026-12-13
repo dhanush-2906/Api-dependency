@@ -1,16 +1,20 @@
 import React, { useState } from 'react';
-import { ArrowDownRight, ArrowUpLeft, ArrowRight, Edit3, GitPullRequest, Layers, ShieldAlert, Trash2 } from 'lucide-react';
+import { ArrowDownRight, ArrowUpLeft, ArrowRight, Edit3, GitPullRequest, Layers, LoaderCircle, ScanSearch, ShieldAlert, Trash2 } from 'lucide-react';
 
-export default function ComponentDetailsPanel({ selectedDetails, components, onSimulateFailure, onAnalyzeChange, onSelectComponent, onEditComponent, onDeleteComponent, loadingImpact }) {
+export default function ComponentDetailsPanel({ selectedDetails, components, onSimulateFailure, onAnalyzeChange, onSelectComponent, onEditComponent, onDeleteComponent, loadingImpact, loadingDetails }) {
   const [extraOutage, setExtraOutage] = useState([]);
-  if (!selectedDetails) return <div className="inspector-section"><h2 className="panel-heading">Component inspector</h2><p>Select a component to see its dependencies.</p></div>;
+  if (!selectedDetails) return <section className="inspector-section inspector-placeholder">
+    <ScanSearch size={24} aria-hidden="true" />
+    <h2 className="panel-heading">Component inspector</h2>
+    {loadingDetails ? <p role="status">Loading component details…</p> : <p>Select a component to see its dependencies.</p>}
+  </section>;
   const { component, directDownstream, directUpstream, totalDownstreamCount, totalUpstreamCount } = selectedDetails;
 
   const ownership = component.metadata?.ownership;
 
   return (
-    <section className="component-profile" aria-label="Component inspector">
-      <div className="profile-type"><Layers size={14}/>{component.type === 'SERVICE' ? 'API service' : component.type.toLowerCase()}</div>
+    <section className="component-profile" key={component.id} aria-label="Component inspector">
+      <div className="profile-type" data-type={component.type.toLowerCase()}><Layers size={14}/>{component.type === 'SERVICE' ? 'API service' : component.type.toLowerCase()}</div>
       <h2 className="inspector-title">{component.name}</h2>
       <div className="profile-subtitle">{component.isUserCreated ? 'Custom component' : component.sourceFile || 'Inferred from dependencies'}</div>
       {ownership?.owner && <p className="profile-subtitle">Owner · {ownership.owner}</p>}
@@ -34,7 +38,7 @@ export default function ComponentDetailsPanel({ selectedDetails, components, onS
         <button className="btn btn-secondary" disabled={loadingImpact || !extraOutage.some(id => id !== component.id)} onClick={() =>
           onSimulateFailure([...new Set([component.id, ...extraOutage])])}>Run combined outage</button>
       </details>}
-      {loadingImpact && <p role="status">Tracing dependencies…</p>}
+      {loadingImpact && <p className="analysis-progress" role="status"><LoaderCircle size={14} aria-hidden="true" /> Tracing dependencies…</p>}
       {[[directUpstream, 'Direct providers'], [directDownstream, 'Direct consumers']].map(([neighbors, label]) =>
         <section className="neighbor-section" key={label}><h3>{label}<span>{neighbors.length}</span></h3>
           {neighbors.length ? neighbors.map(node => <button key={node.id} onClick={() => onSelectComponent(node.id)}>{node.name}<ArrowRight size={13}/></button>) : <p>None in this graph</p>}

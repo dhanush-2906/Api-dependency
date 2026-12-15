@@ -40,7 +40,7 @@ function checkOrigin(req, res, next) {
 
 function workspaceAccess(password, production) {
   return (req, res, next) => {
-    if (req.method === 'GET' && req.path === '/api/health') return next();
+    if (['GET', 'HEAD'].includes(req.method) && req.path === '/api/health') return next();
     res.set('Cache-Control', 'private, no-store');
     if (accounts.hasAccounts()) {
       const actor = accounts.authenticate(readSession(req, production));

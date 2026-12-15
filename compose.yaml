@@ -1,0 +1,45 @@
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 60s
+    environment:
+      WORKSPACE_ORIGIN: https://${WORKSPACE_DOMAIN:?Set WORKSPACE_DOMAIN in .env}
+      WORKSPACE_PASSWORD: ${WORKSPACE_PASSWORD:-}
+      TRUST_PROXY_HOPS: "1"
+      HF_TOKEN: ${HF_TOKEN:-}
+      HF_MODEL: ${HF_MODEL:-}
+      GITHUB_REVIEW_REPOSITORY: ${GITHUB_REVIEW_REPOSITORY:-}
+      GITHUB_REVIEW_WEBHOOK_SECRET: ${GITHUB_REVIEW_WEBHOOK_SECRET:-}
+      GITHUB_REVIEW_TOKEN: ${GITHUB_REVIEW_TOKEN:-}
+      TOPOLOGY_SYNC_DIR: ${TOPOLOGY_SYNC_DIR:-}
+      TOPOLOGY_SYNC_INTERVAL_SECONDS: ${TOPOLOGY_SYNC_INTERVAL_SECONDS:-300}
+    volumes:
+      - workspace:/var/data
+      - ./sync:/imports:ro
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+    environment:
+      WORKSPACE_DOMAIN: ${WORKSPACE_DOMAIN}
+      NO_PROXY: app,localhost,127.0.0.1
+      no_proxy: app,localhost,127.0.0.1
+    ports:
+      - "${HTTP_BIND:-80}:80"
+      - "${HTTPS_BIND:-443}:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+      - caddy_config:/config
+
+volumes:
+  workspace:
+  certificates:
+  caddy_config:

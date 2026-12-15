@@ -30,9 +30,58 @@ SQLite stores component additions, seed overrides and deletions. Edits rebuild t
 
 The API exposes `/api/components`, `/api/graph`, `/api/metrics`, `/api/validation`, `/api/impact/failure/:id`, `/api/impact/change/:id`, and the Copilot chat, execute and suggestions routes under `/api/ai`.
 
-## Private deployment
+## Deploy on one server
 
-The Render blueprint builds the frontend, serves the API and UI on one origin and uses a paid Starter instance with a 1 GB persistent disk at `/var/data`. Provisioning this blueprint incurs hosting charges. Use one application instance per SQLite database. For another host, provide a durable database path, HTTPS termination, Node 24, the built frontend and the backend runtime dependencies.
+Use one application instance per SQLite database. Docker Compose runs the Node 24 application and a Caddy reverse proxy. Only Caddy publishes ports. The application runs as a non-root user with a read-only filesystem and a persistent workspace volume at `/var/data`.
+
+### Docker Compose with automatic HTTPS
+
+1. Point a DNS name such as `atlas.example.com` at a Linux server with Docker Engine and the Docker Compose v2 plugin. Allow inbound TCP ports 80 and 443. Keep both free for Caddy. If you publish an IPv6 record, it must also reach this server.
+2. From the repository root on the server, prepare the configuration once. Use the generated value for `WORKSPACE_PASSWORD` and your DNS name for `WORKSPACE_DOMAIN` in `.env`. Leave the optional integrations empty until needed.
+
+   ```sh
+   umask 077
+   cp -n .env.example .env
+   openssl rand -hex 32
+   ```
+
+3. Build and start both services. Caddy obtains and renews the certificate. Replace the sample hostname in the health check.
+
+   ```sh
+   docker compose config --quiet
+   docker compose up --build --wait
+   docker compose ps
+   curl --fail --show-error https://atlas.example.com/api/health
+   ```
+
+4. Open the HTTPS address and use the setup key to create an administrator with a different password. Clear `WORKSPACE_PASSWORD` in `.env`, run `docker compose up --wait`, and sign in again. The server requires a setup key of at least 12 characters on an empty workspace.
+
+The public health check returns `UP` when Express can read the SQLite accounts table. Inspect startup or certificate failures with `docker compose logs --tail=100 app proxy`. Use `docker compose down` to stop. Keep the same project directory name for upgrades so Compose reuses the workspace and certificate volumes. The `down -v` option deletes them.
+
+Before upgrading, create a verified backup, copy it to a restricted location off the server, then update the source and rerun `docker compose up --build --wait`. The following commands place a copy in the current directory.
+
+```sh
+backup="atlas-$(date -u +%Y%m%dT%H%M%SZ).db"
+docker compose exec -T app node backend/scripts/backup-workspace.js create "/var/data/$backup"
+docker compose cp "app:/var/data/$backup" "./$backup"
+chmod 600 "./$backup"
+```
+
+The SQLite volume starts with the bundled YAML dataset. To bring an existing workspace across, create a verified backup on the source server and copy it into an empty volume **before first start**. Run the following from the new project directory with the backup named `workspace-backup.db`. The copy fails if a destination database already exists.
+
+```sh
+docker compose build app
+docker compose run --rm --no-deps -T app node -e "require('node:fs').writeFileSync(process.env.SQLITE_DB_PATH, require('node:fs').readFileSync(0), { flag: 'wx', mode: 0o600 })" < workspace-backup.db
+docker compose run --rm --no-deps app node backend/scripts/backup-workspace.js verify /var/data/ecosystem.db
+```
+
+Set optional integration values in the server's `.env` and rerun `docker compose up --wait`. For scheduled imports, set `TOPOLOGY_SYNC_DIR=/imports` and put readable exports under `sync/kubernetes/` and `sync/telemetry/`. For GitHub alerts, configure the repository and signing secret together and use `https://atlas.example.com/api/integrations/github` with your own hostname in GitHub. A signed GitHub ping receives HTTP 204.
+
+### Render or an existing HTTPS proxy
+
+The Render blueprint builds the frontend, serves the API and UI on one origin and uses a paid Starter instance with a 1 GB persistent disk at `/var/data`. Provisioning this blueprint incurs hosting charges. Select the branch containing the deployment changes when configuring the service.
+
+For a native Node 24 installation, set `NODE_ENV=production`, `PORT`, `WORKSPACE_PASSWORD`, `WORKSPACE_ORIGIN` and an absolute `SQLITE_DB_PATH` on durable storage in your service manager. Run `npm run build` from the root, then run `node backend/src/server.js` under an unprivileged account with write access to the database directory. Route the whole HTTPS origin to this process. Set `TRUST_PROXY_HOPS=1` only when a single trusted reverse proxy overwrites forwarding headers and clients cannot reach Node directly. This gives each client its own sign-in rate limit.
 
 With `NODE_ENV=production`, use HTTPS and set a strong `WORKSPACE_PASSWORD` as the setup key. Render generates this secret. Open the workspace and use it to create the first administrator with an individual password. Existing deployments retain their graph data. Once the administrator exists, the workspace uses individual sessions and the shared operator credentials expire. The setup key can then be removed from the deployment. Set `WORKSPACE_ORIGIN` to the exact public HTTPS origin if the ingress rewrites the Host header. The health probe at `/api/health` is public.
 

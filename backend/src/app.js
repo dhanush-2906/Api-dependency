@@ -24,6 +24,21 @@ app.disable('x-powered-by');
 const production = process.env.NODE_ENV === 'production';
 const password = process.env.WORKSPACE_PASSWORD;
 const workspaceAccess = require('./workspaceAccess');
+if (production) {
+  // Enable forwarded client addresses only behind a known number of trusted proxies.
+  const hops = Number(process.env.TRUST_PROXY_HOPS || 0);
+  if (!Number.isSafeInteger(hops) || hops < 0) throw new Error('Invalid TRUST_PROXY_HOPS.');
+  if (hops) app.set('trust proxy', hops);
+  app.use((req, res, next) => {
+    res.set({
+      'Content-Security-Policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+      'X-Content-Type-Options': 'nosniff',
+      'Referrer-Policy': 'no-referrer',
+      'Strict-Transport-Security': 'max-age=31536000'
+    });
+    next();
+  });
+}
 if (!production && !password) app.use(cors((req, callback) => {
   callback(null, { origin: !require('./accounts/store').hasAccounts() });
 }));
@@ -52,12 +67,18 @@ app.use('/api', (req, res) => res.status(404).json({ success: false, error: 'Unk
 
 // Serve built React frontend in production
 const frontendDist = path.join(__dirname, '../../frontend/dist');
-if (fs.existsSync(frontendDist)) {
+const frontendIndex = path.join(frontendDist, 'index.html');
+if (fs.existsSync(frontendIndex)) {
+  app.use('/assets', express.static(path.join(frontendDist, 'assets'), {
+    maxAge: '1y', immutable: true
+  }), (req, res) => res.sendStatus(404));
   app.use(express.static(frontendDist));
   // SPA fallback — serve index.html for all non-API routes
   app.get('*', (req, res) => {
-    res.sendFile(path.join(frontendDist, 'index.html'));
+    res.sendFile(frontendIndex);
   });
+} else if (production) {
+  throw new Error('Missing frontend/dist/index.html. Run npm run build before starting the server.');
 } else {
   // 404 Handler (dev mode — no built frontend)
   app.use((req, res, next) => {

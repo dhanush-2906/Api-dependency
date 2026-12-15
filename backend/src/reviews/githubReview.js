@@ -194,4 +194,4 @@ function startGitHubReviews() {
   };
 }
 
-module.exports = { receiveGitHubReview, processNextGitHubReview, startGitHubReviews };
+module.exports = { enabled, receiveGitHubReview, processNextGitHubReview, startGitHubReviews };

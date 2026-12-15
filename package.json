@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "API Dependency Visualizer & Change Impact Analyzer - UPS Hackathon 2026",
   "scripts": {
-    "build": "npm --prefix frontend ci --include=dev && npm --prefix frontend run build",
+    "build": "npm --prefix backend ci && npm --prefix frontend ci --include=dev && npm --prefix frontend run build",
     "start": "cd backend && npm start",
     "backend:start": "cd backend && npm start",
     "backend:dev": "cd backend && npm run dev",

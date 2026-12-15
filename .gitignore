@@ -9,6 +9,7 @@ build/
 .env
 .env.local
 .env.*.local
+/sync/
 
 # Logs
 npm-debug.log*

@@ -19,3 +19,24 @@ jobs:
       - run: npm test
       - run: npm run frontend:build
       - run: node backend/scripts/verify-sqlite-persistence.js
+  deployment:
+    runs-on: ubuntu-latest
+    env:
+      WORKSPACE_DOMAIN: localhost
+      HTTP_BIND: 127.0.0.1:18080
+      HTTPS_BIND: 127.0.0.1:18443
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start the production stack
+        run: |
+          export WORKSPACE_PASSWORD="$(openssl rand -hex 32)"
+          docker compose up --build --wait --wait-timeout 90
+      - name: Check HTTPS, the UI and API access
+        run: |
+          docker compose cp proxy:/data/caddy/pki/authorities/local/root.crt "$RUNNER_TEMP/root.crt"
+          export CURL_CA_BUNDLE="$RUNNER_TEMP/root.crt"
+          curl --fail --silent --show-error --retry 5 --retry-all-errors https://localhost:18443/api/health | jq -e '.status == "UP"'
+          curl --fail --silent --show-error https://localhost:18443/ | grep 'id="root"'
+          test "$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' https://localhost:18443/api/graph)" = 401
+      - if: failure()
+        run: docker compose logs --tail 40
